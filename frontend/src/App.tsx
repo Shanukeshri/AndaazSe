@@ -193,156 +193,145 @@ export function App() {
   }
 
   return (
-    <div className="village-stage">
-      <div className="village-backdrop" />
+    <div className="viewport-center">
+      <div className="stage-16-9">
+        <img src="/assets/bg-village.webp" alt="" className="stage-bg" />
 
-      <div className="floating-foods" aria-hidden="true">
-        <img src="/assets/food-samosa.png" alt="" className="float-item f-samosa" />
-        <img src="/assets/food-jalebi.png" alt="" className="float-item f-jalebi" />
-        <img src="/assets/food-chai.png" alt="" className="float-item f-chai" />
-        <img src="/assets/food-roti.png" alt="" className="float-item f-roti" />
-        <img src="/assets/food-jamun.png" alt="" className="float-item f-jamun" />
-        <img src="/assets/food-halwa.png" alt="" className="float-item f-halwa" />
-      </div>
+        {/* Floating food items matching reference positions */}
+        <img src="/assets/food-samosa.png" alt="" className="stage-food f-samosa" />
+        <img src="/assets/food-jalebi.png" alt="" className="stage-food f-jalebi" />
+        <img src="/assets/food-chai.png" alt="" className="stage-food f-chai" />
+        <img src="/assets/food-roti.png" alt="" className="stage-food f-roti" />
+        <img src="/assets/food-jamun.png" alt="" className="stage-food f-jamun" />
+        <img src="/assets/food-halwa.png" alt="" className="stage-food f-halwa" />
 
-      <header className="main-header">
-        <img src="/assets/logo-andaaz-se.png" alt="Andaaz Se" className="main-logo" />
-        <div className="header-utility">
-          <button className="pill-btn" onClick={() => setSignedIn(false)} title="Switch Access Code">
-            <LogOut size={14} /> Lock
-          </button>
-        </div>
-      </header>
+        {/* Centered Top Logo */}
+        <img src="/assets/logo-andaaz-se.png" alt="Andaaz Se" className="stage-logo" />
 
-      <input
-        ref={uploadInputRef}
-        type="file"
-        accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/x-matroska,video/*"
-        style={{ display: "none" }}
-        onChange={handleUploadFileSelected}
-      />
+        <button className="pill-btn stage-lock-btn" onClick={() => setSignedIn(false)} title="Switch Access Code">
+          <LogOut size={13} /> Lock
+        </button>
 
-      <main className="scene-grid">
-        <section className="handi-column" aria-label="Record or Upload Cooking Video">
-          <div className="handi-buttons-row">
-            <button
-              className="sprite-btn handi-sprite-btn"
-              onClick={() => setView({ name: "setup", mode: "record" })}
-              title="Record a family recipe"
-            >
-              <img src="/assets/btn-record.png" alt="Record" />
-            </button>
-            <button
-              className="sprite-btn handi-sprite-btn"
-              onClick={() => uploadInputRef.current?.click()}
-              title="Upload a cooking video"
-            >
-              <img src="/assets/btn-upload.png" alt="Upload" />
-            </button>
-          </div>
-        </section>
+        <input
+          ref={uploadInputRef}
+          type="file"
+          accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/x-matroska,video/*"
+          style={{ display: "none" }}
+          onChange={handleUploadFileSelected}
+        />
 
-        <section className="parchment-column">
-          <div className="ornate-parchment main-parchment">
-            <div className="parchment-scroll">
-              {errorBanner && (
-                <div className="error-box" onClick={() => setErrorBanner(null)}>
-                  {errorBanner} (tap to dismiss)
-                </div>
-              )}
+        {/* Record & Upload buttons positioned directly on the copper handi pot belly */}
+        <button
+          className="sprite-btn pot-btn-record"
+          onClick={() => setView({ name: "setup", mode: "record" })}
+          title="Record a family recipe"
+        >
+          <img src="/assets/btn-record.png" alt="Record" />
+        </button>
 
-              {copiedNotice && (
-                <div className="notice-box">
-                  <Check size={15} /> Recipe copied to clipboard!
-                </div>
-              )}
+        <button
+          className="sprite-btn pot-btn-upload"
+          onClick={() => uploadInputRef.current?.click()}
+          title="Upload a cooking video"
+        >
+          <img src="/assets/btn-upload.png" alt="Upload" />
+        </button>
 
-              {view?.name === "recipe" && (
-                <RecipeViewerEditor
-                  initialRecipe={view.recipe}
-                  onRecipeUpdated={(updated) => setView({ name: "recipe", recipe: updated })}
-                />
-              )}
+        {/* Transparent content container locked inside the illustrated parchment card */}
+        <div className="parchment-slot">
+          <div className="parchment-scroll">
+            {errorBanner && (
+              <div className="error-box" onClick={() => setErrorBanner(null)}>
+                {errorBanner} (tap to dismiss)
+              </div>
+            )}
 
-              {view?.name === "cookbook" && (
-                <HomeCookbook
-                  entries={entries}
-                  pendingClips={pendingClips}
-                  onBack={() => handleOpenDemoFallback()}
-                  onOpenRecipe={handleOpenRecipe}
-                  onResumePendingClip={(clip) => setView({ name: "review", clip })}
-                  onOpenDemoFallback={handleOpenDemoFallback}
-                />
-              )}
+            {copiedNotice && (
+              <div className="notice-box">
+                <Check size={14} /> Recipe copied to clipboard!
+              </div>
+            )}
 
-              {view?.name === "setup" && (
-                <PreRecordingSetup
-                  mode={view.mode}
-                  selectedFileName={view.file?.name}
-                  onBack={() => handleOpenDemoFallback()}
-                  onContinue={handleSetupContinue}
-                />
-              )}
+            {view?.name === "recipe" && (
+              <RecipeViewerEditor
+                initialRecipe={view.recipe}
+                onRecipeUpdated={(updated) => setView({ name: "recipe", recipe: updated })}
+              />
+            )}
 
-              {view?.name === "review" && (
-                <RecordingReview
-                  clip={view.clip}
-                  onRetake={() =>
-                    setView({
-                      name: "setup",
-                      mode: "record",
-                    })
-                  }
-                  onUploadComplete={(sessionId, recipeId) =>
-                    setView({ name: "processing", sessionId, recipeId })
-                  }
-                />
-              )}
+            {view?.name === "cookbook" && (
+              <HomeCookbook
+                entries={entries}
+                pendingClips={pendingClips}
+                onBack={() => handleOpenDemoFallback()}
+                onOpenRecipe={handleOpenRecipe}
+                onResumePendingClip={(clip) => setView({ name: "review", clip })}
+                onOpenDemoFallback={handleOpenDemoFallback}
+              />
+            )}
 
-              {view?.name === "processing" && (
-                <ProcessingStatus
-                  sessionId={view.sessionId}
-                  recipeId={view.recipeId}
-                  onReady={handleProcessingReady}
-                  onUseDemoFallback={handleOpenDemoFallback}
-                  onBackHome={() => {
-                    refreshLocalState();
-                    setView({ name: "cookbook" });
-                  }}
-                />
-              )}
+            {view?.name === "setup" && (
+              <PreRecordingSetup
+                mode={view.mode}
+                selectedFileName={view.file?.name}
+                onBack={() => handleOpenDemoFallback()}
+                onContinue={handleSetupContinue}
+              />
+            )}
 
-              {view?.name === "clarify" && (
-                <ClarificationFlow
-                  recipe={view.recipe}
-                  onComplete={handleClarificationComplete}
-                  onSkip={() => setView({ name: "recipe", recipe: view.recipe })}
-                />
-              )}
-            </div>
+            {view?.name === "review" && (
+              <RecordingReview
+                clip={view.clip}
+                onRetake={() => setView({ name: "setup", mode: "record" })}
+                onUploadComplete={(sessionId, recipeId) =>
+                  setView({ name: "processing", sessionId, recipeId })
+                }
+              />
+            )}
 
-            <footer className="parchment-footer">
-              <button
-                className="sprite-btn footer-sprite-btn"
-                onClick={() => {
+            {view?.name === "processing" && (
+              <ProcessingStatus
+                sessionId={view.sessionId}
+                recipeId={view.recipeId}
+                onReady={handleProcessingReady}
+                onUseDemoFallback={handleOpenDemoFallback}
+                onBackHome={() => {
                   refreshLocalState();
                   setView({ name: "cookbook" });
                 }}
-                title="Previous Recipes"
-              >
-                <img src="/assets/btn-prev-recipes.png" alt="Previous Recipes" />
-              </button>
-              <button
-                className="sprite-btn footer-sprite-btn"
-                onClick={handleCopyCurrentRecipe}
-                title="Copy Recipe"
-              >
-                <img src="/assets/btn-copy-recipe.png" alt="Copy Recipe" />
-              </button>
-            </footer>
+              />
+            )}
+
+            {view?.name === "clarify" && (
+              <ClarificationFlow
+                recipe={view.recipe}
+                onComplete={handleClarificationComplete}
+                onSkip={() => setView({ name: "recipe", recipe: view.recipe })}
+              />
+            )}
           </div>
-        </section>
-      </main>
+
+          <footer className="parchment-footer">
+            <button
+              className="sprite-btn footer-sprite-btn"
+              onClick={() => {
+                refreshLocalState();
+                setView({ name: "cookbook" });
+              }}
+              title="Previous Recipes"
+            >
+              <img src="/assets/btn-prev-recipes.png" alt="Previous Recipes" />
+            </button>
+            <button
+              className="sprite-btn footer-sprite-btn"
+              onClick={handleCopyCurrentRecipe}
+              title="Copy Recipe"
+            >
+              <img src="/assets/btn-copy-recipe.png" alt="Copy Recipe" />
+            </button>
+          </footer>
+        </div>
+      </div>
 
       {activeCamera && (
         <CameraRecorder

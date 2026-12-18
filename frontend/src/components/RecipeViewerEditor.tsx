@@ -87,27 +87,11 @@ export const RecipeViewerEditor: React.FC<Props> = ({ initialRecipe, onRecipeUpd
   };
 
   return (
-    <div>
-      {recipe.is_demo_fallback && (
-        <div className="demo-banner">
-          <AlertTriangle size={15} style={{ flexShrink: 0 }} />
-          <span>
-            <strong>SAMPLE RECIPE:</strong> Showing the saved demo recipe. Tap <strong>Record</strong> or{" "}
-            <strong>Upload</strong> on the handi pot to cook up a live one!
-          </span>
-        </div>
-      )}
-
-      {savedNotice && (
-        <div className="notice-box">
-          <Check size={15} /> {savedNotice}
-        </div>
-      )}
-
-      <div className="ornate-divider">─── ❄️ ❦ ❄️ ───</div>
+    <div className="recipe-parchment-body">
+      <div className="ornate-divider">─── ❦ ───</div>
 
       {editing ? (
-        <div className="field-row" style={{ marginBottom: "0.75rem" }}>
+        <div className="field-row" style={{ marginBottom: "0.5rem" }}>
           <label className="field">
             <span>Dish Name</span>
             <input
@@ -128,36 +112,45 @@ export const RecipeViewerEditor: React.FC<Props> = ({ initialRecipe, onRecipeUpd
         </div>
       ) : (
         <>
-          <h2 className="recipe-heading">Your Hot Recipe: {recipe.dish_name}</h2>
+          <h2 className="recipe-heading">
+            Your Hot Recipe:
+            <br />
+            {recipe.dish_name}
+          </h2>
+          <div className="ornate-divider">─── ❦ ───</div>
           <div className="badge-row">
-            <span className="pill pill-warm">v.{recipe.version.toUpperCase()}</span>
-            {recipe.cook_name && <span className="pill pill-subtle">Cook: {recipe.cook_name}</span>}
+            {recipe.cook_name && <span className="pill pill-subtle">By {recipe.cook_name}</span>}
             {recipe.servings && <span className="pill pill-subtle">Servings: {recipe.servings}</span>}
-            {editing ? (
-              <button className="btn-primary" onClick={handleSave} disabled={saving}>
-                <Save size={13} /> {saving ? "Saving…" : "Save"}
-              </button>
-            ) : (
-              <button className="btn-link" onClick={() => setEditing(true)}>
-                <Edit3 size={13} /> Edit
-              </button>
+            {recipe.is_demo_fallback && (
+              <span className="pill pill-warn">
+                <AlertTriangle size={11} /> Sample
+              </span>
             )}
+            <button className="btn-link" onClick={() => setEditing(true)}>
+              <Edit3 size={12} /> Edit
+            </button>
           </div>
         </>
       )}
 
+      {savedNotice && (
+        <div className="notice-box">
+          <Check size={14} /> {savedNotice}
+        </div>
+      )}
+
       {editing && (
-        <div style={{ textAlign: "right", marginBottom: "0.6rem" }}>
+        <div style={{ textAlign: "right", marginBottom: "0.5rem" }}>
           <button className="btn-primary" onClick={handleSave} disabled={saving}>
-            <Save size={14} /> {saving ? "Saving…" : "Save Final Recipe"}
+            <Save size={13} /> {saving ? "Saving…" : "Save"}
           </button>
         </div>
       )}
 
       <h3 className="section-title">Ingredients:</h3>
-      <ul className="ingredient-list">
+      <ul className="clean-ing-list">
         {recipe.ingredients.map((ing, idx) => (
-          <li key={idx} className="ingredient-item">
+          <li key={idx} className="clean-ing-row">
             {editing ? (
               <div className="field-row">
                 <input
@@ -178,37 +171,25 @@ export const RecipeViewerEditor: React.FC<Props> = ({ initialRecipe, onRecipeUpd
                 />
               </div>
             ) : (
-              <>
-                <div className="ing-main">
-                  <strong>❄️ {ing.name}</strong>
-                  <span>
-                    {ing.amount} {ing.unit || ""}
-                  </span>
-                </div>
-                <div className="ing-meta">
-                  <span className="pill pill-subtle">{SOURCE_LABELS[ing.source]}</span>
-                  {ing.original_phrase && <span className="muted">“{ing.original_phrase}”</span>}
-                  {ing.uncertainty_note && <span className="warn-text">{ing.uncertainty_note}</span>}
-                </div>
-              </>
+              <div>
+                <span className="ing-bullet">❄️</span>{" "}
+                <strong>{ing.name}</strong> — {ing.amount} {ing.unit || ""}{" "}
+                <span className="source-tag">({SOURCE_LABELS[ing.source]})</span>
+                {ing.uncertainty_note && (
+                  <div className="muted small-note" style={{ paddingLeft: "1.2rem" }}>
+                    {ing.uncertainty_note}
+                  </div>
+                )}
+              </div>
             )}
           </li>
         ))}
       </ul>
 
       <h3 className="section-title">Instructions:</h3>
-      <ol className="steps-list">
+      <ol className="clean-step-list">
         {recipe.steps.map((step, idx) => (
-          <li key={step.step_number} className="step-card">
-            <div className="step-header">
-              <strong style={{ color: "#8c2f14" }}>Step {step.step_number}</strong>
-              {step.timestamp_sec !== undefined && recipe.recording_object_key && (
-                <button className="btn-link" onClick={() => openVideoAt(step.timestamp_sec || 0)}>
-                  <Play size={12} /> {Math.round(step.timestamp_sec)}s
-                </button>
-              )}
-            </div>
-
+          <li key={step.step_number} className="clean-step-row">
             {editing ? (
               <textarea
                 rows={2}
@@ -220,27 +201,35 @@ export const RecipeViewerEditor: React.FC<Props> = ({ initialRecipe, onRecipeUpd
                 }}
               />
             ) : (
-              <p style={{ margin: "0.25rem 0" }}>{step.instruction}</p>
-            )}
-
-            {step.visual_cue && (
-              <p className="visual-cue">
-                <strong>Perfect Moment (When to Stop):</strong> {step.visual_cue}
-              </p>
-            )}
-            {step.dadi_tip && <p className="muted small-note" style={{ margin: "0.2rem 0" }}>💡 “{step.dadi_tip}”</p>}
-            {step.uncertainty_note && <p className="warn-text" style={{ margin: "0.2rem 0" }}>⚠ {step.uncertainty_note}</p>}
-
-            {step.evidence_frame_keys.length > 0 && (
-              <div className="evidence-thumbs">
-                {step.evidence_frame_keys.map((k) =>
-                  frameUrls[k] ? (
-                    <img key={k} src={frameUrls[k]} alt={`Evidence ${k}`} className="evidence-img" />
-                  ) : (
-                    <span key={k} className="pill pill-subtle">
-                      <Film size={11} /> {k.split("/").pop()}
-                    </span>
-                  )
+              <div>
+                <strong>{step.step_number}.</strong> {step.instruction}
+                {step.timestamp_sec !== undefined && recipe.recording_object_key && (
+                  <button className="btn-link" onClick={() => openVideoAt(step.timestamp_sec || 0)}>
+                    <Play size={11} /> {Math.round(step.timestamp_sec)}s
+                  </button>
+                )}
+                {step.visual_cue && (
+                  <div className="visual-cue">
+                    <strong>Perfect Moment (When to Stop):</strong> {step.visual_cue}
+                  </div>
+                )}
+                {step.dadi_tip && (
+                  <div className="muted small-note" style={{ fontStyle: "italic" }}>
+                    💡 “{step.dadi_tip}”
+                  </div>
+                )}
+                {step.evidence_frame_keys.length > 0 && (
+                  <div className="evidence-thumbs">
+                    {step.evidence_frame_keys.map((k) =>
+                      frameUrls[k] ? (
+                        <img key={k} src={frameUrls[k]} alt={`Evidence ${k}`} className="evidence-img" />
+                      ) : (
+                        <span key={k} className="pill pill-subtle">
+                          <Film size={10} /> {k.split("/").pop()}
+                        </span>
+                      )
+                    )}
+                  </div>
                 )}
               </div>
             )}
@@ -249,7 +238,7 @@ export const RecipeViewerEditor: React.FC<Props> = ({ initialRecipe, onRecipeUpd
       </ol>
 
       {recipe.dadi_quotes_and_tips.length > 0 && (
-        <div>
+        <div style={{ marginTop: "0.5rem" }}>
           <h3 className="section-title">Dadi’s Tips:</h3>
           {recipe.dadi_quotes_and_tips.map((tip, i) => (
             <blockquote key={i} className="dadi-quote">
@@ -258,10 +247,6 @@ export const RecipeViewerEditor: React.FC<Props> = ({ initialRecipe, onRecipeUpd
           ))}
         </div>
       )}
-
-      <p className="muted small-note" style={{ marginTop: "0.6rem" }}>
-        {recipe.limitations_note}
-      </p>
 
       {videoModalUrl && (
         <div className="modal-backdrop" onClick={() => setVideoModalUrl(null)}>
