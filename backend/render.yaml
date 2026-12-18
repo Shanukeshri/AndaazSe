@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: andaaz-se-backend
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health

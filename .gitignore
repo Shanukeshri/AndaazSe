@@ -1,0 +1,60 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!ANDAAZ_SE.env.example
+*.pem
+*.key
+
+# Python & testing
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / Frontend build & cache
+node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.tsbuildinfo
+*.local
+
+# Local pipeline & test-generated media / outputs
+backend/local_test_output/
+local_test_output/
+*.mp4
+*.webm
+*.mov
+*.m4v
+*.mkv
+*.wav
+*.mp3
+*.jpg
+*.jpeg
+*.png
+!frontend/public/*.png
+!frontend/public/*.svg
+recipe.txt
+recipe.ai.json
+recipe.final.json
+transcript.json
+visual-observations.json
+cooking-events.json
+raw-debug.txt
+
+# Logs & temporary files
+*.log
+tmp/
+temp/
+*.tmp
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
