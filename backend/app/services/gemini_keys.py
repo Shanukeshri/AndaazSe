@@ -112,7 +112,7 @@ class GeminiKeyManager:
         msg = str(exc).lower()
         return any(
             tok in msg
-            for tok in ("429", "resource_exhausted", "quota", "rate limit", "503", "unavailable")
+            for tok in ("429", "resource_exhausted", "quota", "rate limit", "503", "unavailable", "high demand", "throttl")
         )
 
     @staticmethod
