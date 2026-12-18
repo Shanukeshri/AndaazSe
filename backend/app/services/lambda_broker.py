@@ -100,7 +100,7 @@ class LambdaBroker:
         get_url = await self.presign_get(key)
         async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.get(get_url)
-            if resp.status_code == 404:
+            if resp.status_code in (403, 404):
                 return None
             resp.raise_for_status()
             return resp.json()
