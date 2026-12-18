@@ -40,7 +40,6 @@ export const ClarificationFlow: React.FC<Props> = ({ recipe, onComplete, onSkip 
     if (index + 1 < questions.length) {
       setIndex(index + 1);
     } else {
-      // Apply clarifications to ingredients without erasing original_phrase
       const updatedIngredients = recipe.ingredients.map((ing) => {
         const match = nextAnswers.find(
           (q) => q.ingredient_or_step.toLowerCase() === ing.name.toLowerCase()
@@ -73,67 +72,61 @@ export const ClarificationFlow: React.FC<Props> = ({ recipe, onComplete, onSkip 
   };
 
   return (
-    <div className="page-container narrow">
-      <div className="panel">
-        <div className="panel-header">
-          <span className="pill pill-warm">
-            <HelpCircle size={14} /> Question {index + 1} of {questions.length}
-          </span>
-          <button className="btn-ghost" onClick={onSkip}>
-            Skip to Recipe
-          </button>
-        </div>
-
-        <h2>{current.ingredient_or_step}</h2>
-        <p className="clarify-prompt">{current.prompt}</p>
-        {current.original_phrase && (
-          <blockquote className="dadi-quote">“{current.original_phrase}”</blockquote>
-        )}
-
-        <div className="option-chips">
-          {current.allow_keep_original && (
-            <button
-              className="btn-secondary"
-              onClick={() => advance(current.original_phrase || "andaaze se", true)}
-            >
-              Keep original phrase ({current.original_phrase || "andaaze se"})
-            </button>
-          )}
-          {current.suggested_options
-            .filter((opt) => !opt.toLowerCase().startsWith("keep"))
-            .map((opt) => (
-              <button key={opt} className="btn-secondary" onClick={() => advance(opt, false)}>
-                {opt}
-              </button>
-            ))}
-        </div>
-
-        <div className="form-stack" style={{ marginTop: "1rem" }}>
-          <label className="field">
-            <span>Or enter an approximate amount</span>
-            <input
-              value={customVal}
-              onChange={(e) => setCustomVal(e.target.value)}
-              placeholder="e.g. 2 tbsp"
-            />
-          </label>
-          <label className="field">
-            <span>Optional note</span>
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Add more if carrots are dry"
-            />
-          </label>
-          <button
-            className="btn-primary"
-            disabled={!customVal.trim()}
-            onClick={() => advance(customVal.trim(), false)}
-          >
-            Save & Next <ArrowRight size={16} />
-          </button>
-        </div>
+    <div className="form-stack">
+      <div className="panel-header">
+        <span className="pill pill-warm">
+          <HelpCircle size={13} /> Question {index + 1} of {questions.length}
+        </span>
+        <button className="btn-ghost" onClick={onSkip}>
+          Skip to Recipe
+        </button>
       </div>
+
+      <h2 className="recipe-heading">{current.ingredient_or_step}</h2>
+      <p style={{ margin: 0 }}>{current.prompt}</p>
+      {current.original_phrase && <blockquote className="dadi-quote">“{current.original_phrase}”</blockquote>}
+
+      <div className="action-row">
+        {current.allow_keep_original && (
+          <button
+            className="btn-secondary"
+            onClick={() => advance(current.original_phrase || "andaaze se", true)}
+          >
+            Keep “{current.original_phrase || "andaaze se"}”
+          </button>
+        )}
+        {current.suggested_options
+          .filter((opt) => !opt.toLowerCase().startsWith("keep"))
+          .map((opt) => (
+            <button key={opt} className="btn-secondary" onClick={() => advance(opt, false)}>
+              {opt}
+            </button>
+          ))}
+      </div>
+
+      <label className="field">
+        <span>Or enter an approximate amount</span>
+        <input
+          value={customVal}
+          onChange={(e) => setCustomVal(e.target.value)}
+          placeholder="e.g. 2 tbsp"
+        />
+      </label>
+      <label className="field">
+        <span>Optional note</span>
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="e.g. Add more if dry"
+        />
+      </label>
+      <button
+        className="btn-primary"
+        disabled={!customVal.trim()}
+        onClick={() => advance(customVal.trim(), false)}
+      >
+        Save & Next <ArrowRight size={15} />
+      </button>
     </div>
   );
 };

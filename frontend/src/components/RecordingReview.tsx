@@ -40,50 +40,41 @@ export const RecordingReview: React.FC<Props> = ({ clip, onRetake, onUploadCompl
     } catch (err) {
       setError(
         err instanceof Error
-          ? `${err.message}. Your recording is safely saved locally in IndexedDB so you can retry.`
-          : "Upload failed. Your recording is safely saved locally."
+          ? `${err.message}. Your video is saved locally in IndexedDB so you can retry.`
+          : "Upload failed. Your video is saved locally."
       );
       setUploading(false);
     }
   };
 
   return (
-    <div className="page-container narrow">
-      <div className="panel">
-        <h2>Review Recording</h2>
-        <p className="muted">
-          Check the video & audio before using AI quota. Dish: <strong>{clip.context.dish_name}</strong>
-        </p>
+    <div className="form-stack">
+      <h2 className="recipe-heading">Review Video</h2>
+      <p className="recipe-subheading">
+        Dish: <strong>{clip.context.dish_name}</strong> • {sizeMb} MB • {clip.extension.toUpperCase()}
+      </p>
 
-        <video src={previewUrl} controls playsInline className="review-video" />
+      <video src={previewUrl} controls playsInline className="review-video" />
 
-        <div className="meta-strip">
-          <span>Duration: {clip.durationSec}s</span>
-          <span>Size: {sizeMb} MB</span>
-          <span>Format: {clip.extension.toUpperCase()}</span>
-        </div>
-
-        {uploading && (
-          <div className="progress-wrap">
-            <div className="progress-bar">
-              <div className="progress-fill" style={{ width: `${progress}%` }} />
-            </div>
-            <span className="muted">Uploading directly to private S3… {progress}%</span>
+      {uploading && (
+        <div className="progress-wrap">
+          <div className="progress-bar">
+            <div className="progress-fill" style={{ width: `${progress}%` }} />
           </div>
-        )}
-
-        {error && <div className="error-box">{error}</div>}
-
-        <div className="action-row">
-          <button className="btn-secondary" onClick={onRetake} disabled={uploading}>
-            <RotateCcw size={16} />
-            Retake
-          </button>
-          <button className="btn-primary" onClick={handleUpload} disabled={uploading}>
-            {uploading ? <UploadCloud size={16} /> : <CheckCircle2 size={16} />}
-            {uploading ? "Uploading…" : error ? "Retry Upload" : "Use this recording"}
-          </button>
+          <span className="muted small-note">Uploading directly to private S3… {progress}%</span>
         </div>
+      )}
+
+      {error && <div className="error-box">{error}</div>}
+
+      <div className="action-row">
+        <button className="btn-secondary" onClick={onRetake} disabled={uploading}>
+          <RotateCcw size={15} /> Back / Retake
+        </button>
+        <button className="btn-primary" onClick={handleUpload} disabled={uploading}>
+          {uploading ? <UploadCloud size={15} /> : <CheckCircle2 size={15} />}
+          {uploading ? "Uploading…" : error ? "Retry Upload" : "Use this video"}
+        </button>
       </div>
     </div>
   );
