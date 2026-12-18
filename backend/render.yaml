@@ -41,9 +41,9 @@ services:
       - key: DEMO_ACCESS_CODE
         sync: false
       - key: CORS_ALLOWED_ORIGINS
-        sync: false
+        value: https://andaazse.shanukeshri983.workers.dev,http://localhost:5173
       - key: BACKEND_PROCESS_URL
-        sync: false
+        value: https://andaaz-se-backend-rxk1.onrender.com/internal/process
       - key: MAX_RECORDING_SECONDS
         value: "180"
       - key: MAX_UPLOAD_MB
