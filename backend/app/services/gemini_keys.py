@@ -110,7 +110,10 @@ class GeminiKeyManager:
     @staticmethod
     def _is_rate_limit_error(exc: Exception) -> bool:
         msg = str(exc).lower()
-        return any(tok in msg for tok in ("429", "resource_exhausted", "quota", "rate limit"))
+        return any(
+            tok in msg
+            for tok in ("429", "resource_exhausted", "quota", "rate limit", "503", "unavailable")
+        )
 
     @staticmethod
     def _extract_retry_delay(exc: Exception, attempt: int) -> float:
