@@ -15,11 +15,11 @@ services:
       - key: GEMINI_TRANSCRIBE_MODEL
         value: gemini-transcribe-1
       - key: GEMINI_VISION_MODEL
-        value: gemini-4-hydrogen
+        value: gemini-3.8-flash
       - key: GEMINI_RECIPE_MODEL
-        value: gemini-4-hydrogen
+        value: gemini-3.8-flash
       - key: STRANDS_GEMINI_MODEL
-        value: gemini-4-hydrogen
+        value: gemini-3.8-flash
       - key: TRANSCRIBE_PROVIDER
         value: gemini
       - key: TRANSCRIPT_SCRIPT_POLICY
