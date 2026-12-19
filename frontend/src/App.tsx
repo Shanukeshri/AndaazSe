@@ -263,11 +263,7 @@ export function App() {
       try {
         const recipe = await getRecipe(recipeId);
         await saveRecipeToUserCookbook(recipe);
-        if (recipe.clarifications && recipe.clarifications.length > 0) {
-          setView({ name: "clarify", recipe });
-        } else {
-          setView({ name: "recipe", recipe });
-        }
+        setView({ name: "recipe", recipe });
       } catch (err) {
         setErrorBanner(err instanceof Error ? err.message : "Failed to load generated recipe");
       }

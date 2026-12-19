@@ -159,18 +159,14 @@ class GeminiKeyManager:
                                 total_attempts,
                             )
                             current_slot = next_slot
-                            await asyncio.sleep(1.0)
                             continue
-                    delay = self._extract_retry_delay(exc, attempt)
                     logger.warning(
-                        "Gemini 429/quota on key_index=%d project=%s; backing off %.1fs (attempt %d/%d)",
+                        "Gemini 429/quota on key_index=%d project=%s; retrying immediately without backoff (attempt %d/%d)",
                         current_slot.index,
                         current_slot.project_id,
-                        delay,
                         attempt + 1,
                         total_attempts,
                     )
-                    await asyncio.sleep(delay)
                     continue
                 raise
         raise GeminiKeyExhaustedError("Gemini retries exhausted.")

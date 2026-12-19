@@ -23,10 +23,19 @@ const STAGE_PROGRESS: Record<JobStage, { pct: number; label: string }> = {
   failed: { pct: 0, label: "Something went wrong" },
 };
 
-const CHECKPOINTS = [
+const AUDIO_EXT_RE = /\.(mp3|wav|m4a|aac|ogg|flac)$/i;
+
+const VIDEO_CHECKPOINTS = [
   { pct: 15, title: "Uploaded" },
   { pct: 48, title: "Listening" },
   { pct: 66, title: "Watching" },
+  { pct: 92, title: "Writing" },
+  { pct: 100, title: "Ready" },
+];
+
+const AUDIO_CHECKPOINTS = [
+  { pct: 15, title: "Uploaded" },
+  { pct: 48, title: "Listening" },
   { pct: 92, title: "Writing" },
   { pct: 100, title: "Ready" },
 ];
@@ -78,6 +87,8 @@ export const ProcessingStatus: React.FC<Props> = ({
   };
 
   const stageInfo = status ? STAGE_PROGRESS[status.stage] : STAGE_PROGRESS.upload_completed;
+  const isAudioOnly = Boolean(status?.object_key && AUDIO_EXT_RE.test(status.object_key));
+  const checkpoints = isAudioOnly ? AUDIO_CHECKPOINTS : VIDEO_CHECKPOINTS;
   const canRetry = status?.stage === "failed" || status?.stage === "interrupted" || status?.stale;
 
   return (
@@ -90,7 +101,7 @@ export const ProcessingStatus: React.FC<Props> = ({
           <div className="checkpoint-fill" style={{ width: `${stageInfo.pct}%` }} />
         </div>
         <div className="checkpoint-row">
-          {CHECKPOINTS.map((cp) => {
+          {checkpoints.map((cp) => {
             const done = stageInfo.pct >= cp.pct;
             return (
               <div key={cp.title} className={`checkpoint-node ${done ? "done" : ""}`}>

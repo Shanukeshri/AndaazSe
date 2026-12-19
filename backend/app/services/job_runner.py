@@ -23,7 +23,7 @@ from app.services.ai_pipeline import analyse_visual_frames, transcribe_audio
 from app.services.alignment import align_speech_and_visuals
 from app.services.gemini_keys import GeminiKeyManager
 from app.services.lambda_broker import LambdaBroker
-from app.services.media import extract_transcript_anchored_frames, run_ffmpeg_extract_audio
+from app.services.media import extract_transcript_anchored_frames, has_video_stream, run_ffmpeg_extract_audio
 from app.services.recipe_agent import synthesize_recipe_with_strands
 from app.services.user_store import upsert_user_cookbook_entry
 
@@ -85,7 +85,43 @@ class JobRunner:
 
     async def process_job(self, req: InternalProcessRequest) -> None:
         async with self._semaphore:
-            await self._run_pipeline(req)
+            max_attempts = 3
+            last_exc: Exception | None = None
+            for attempt in range(1, max_attempts + 1):
+                try:
+                    await self._run_pipeline(req)
+                    return
+                except Exception as exc:  # noqa: BLE001
+                    last_exc = exc
+                    logger.warning(
+                        "Pipeline attempt %d/%d failed for session=%s: %s",
+                        attempt,
+                        max_attempts,
+                        req.session_id,
+                        exc,
+                    )
+
+            logger.error(
+                "Job failed after %d attempts for session=%s",
+                max_attempts,
+                req.session_id,
+                exc_info=last_exc,
+            )
+            try:
+                recipe_id = req.session_id
+                existing_status = await self._broker.get_json(f"jobs/{req.session_id}/status.json")
+                if existing_status and existing_status.get("recipe_id"):
+                    recipe_id = existing_status["recipe_id"]
+                await self.write_status_and_heartbeat(
+                    req.session_id,
+                    recipe_id,
+                    req.object_key,
+                    JobStage.FAILED,
+                    "Processing failed. You can retry this job.",
+                    error=str(last_exc)[:300] if last_exc else "Unknown error",
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception("Failed to persist failure status for session=%s", req.session_id)
 
     async def _run_pipeline(self, req: InternalProcessRequest) -> None:
         session_id = req.session_id
@@ -113,26 +149,38 @@ class JobRunner:
             context_data = consent.get("context") or {}
             context = PreRecordingContext.model_validate(context_data)
 
-            # Stage 2: Download video & extract audio first
+            # Stage 2: Download media & extract audio first
+            ext = req.object_key.rsplit(".", 1)[-1].lower()
+            is_audio_upload = req.content_type.lower().startswith("audio/") or ext in {
+                "mp3",
+                "wav",
+                "m4a",
+                "aac",
+                "ogg",
+                "flac",
+            }
             await self.write_status_and_heartbeat(
                 session_id,
                 recipe_id,
                 req.object_key,
                 JobStage.EXTRACTING_MEDIA,
-                "Downloading recording and extracting audio track...",
+                "Downloading audio recording..."
+                if is_audio_upload
+                else "Downloading recording and extracting audio track...",
             )
-            ext = req.object_key.rsplit(".", 1)[-1]
-            video_path = tmp_dir / f"original.{ext}"
-            await self._broker.download_to_path(req.get_url, video_path)
+            media_path = tmp_dir / f"original.{ext}"
+            await self._broker.download_to_path(req.get_url, media_path)
 
             audio_path = tmp_dir / "audio-track.wav"
-            await asyncio.to_thread(run_ffmpeg_extract_audio, video_path, audio_path)
+            await asyncio.to_thread(run_ffmpeg_extract_audio, media_path, audio_path)
             audio_s3_key = f"recordings/{session_id}/audio-track.wav"
             await self._broker.put_file(
                 audio_s3_key,
                 audio_path,
                 "audio/wav",
             )
+
+            is_audio_only = is_audio_upload or not await asyncio.to_thread(has_video_stream, media_path)
 
             # Assign & pin one Gemini key/project for this job
             slot = self._key_manager.assign_job_slot()
@@ -157,66 +205,73 @@ class JobRunner:
             )
             await self._broker.put_json(f"jobs/{session_id}/transcript.json", transcript.model_dump())
 
-            # Transcript-first frame extraction
-            await self.write_status_and_heartbeat(
-                session_id,
-                recipe_id,
-                req.object_key,
-                JobStage.EXTRACTING_MEDIA,
-                "Selecting transcript-anchored cooking frames...",
-            )
-            frames_dir = tmp_dir / "frames"
-            selected_frames = await asyncio.to_thread(
-                extract_transcript_anchored_frames,
-                video_path,
-                transcript,
-                frames_dir,
-                self._settings.max_frames_per_job,
-                self._settings.frame_sample_seconds,
-            )
-
-            for meta, fpath in selected_frames:
-                s3_frame_key = f"recordings/{session_id}/frames/{meta.frame_id}.jpg"
-                meta.s3_key = s3_frame_key
-                await self._broker.put_file(s3_frame_key, fpath, "image/jpeg")
-
-            # Stage 4: Visual cooking understanding (skip cleanly for audio-only uploads)
-            if selected_frames:
-                await self.write_status_and_heartbeat(
+            if is_audio_only:
+                logger.info(
+                    "Audio-only upload for session=%s; skipping video frame extraction and visual analysis.",
                     session_id,
-                    recipe_id,
-                    req.object_key,
-                    JobStage.ANALYSING_VISUALS,
-                    f"Analysing {len(selected_frames)} selected cooking frames...",
-                )
-                visuals, slot = await analyse_visual_frames(
-                    session_id, selected_frames, context, self._settings, self._key_manager, slot
-                )
-            else:
-                await self.write_status_and_heartbeat(
-                    session_id,
-                    recipe_id,
-                    req.object_key,
-                    JobStage.ANALYSING_VISUALS,
-                    "Audio-only upload detected; building recipe from spoken cues...",
                 )
                 visuals = VisualObservationsResult(
                     session_id=session_id,
                     model_id="audio-only",
                     observations=[],
                 )
-            await self._broker.put_json(f"jobs/{session_id}/visual-observations.json", visuals.model_dump())
+                await self._broker.put_json(f"jobs/{session_id}/visual-observations.json", visuals.model_dump())
+                cooking_events = align_speech_and_visuals(session_id, transcript, visuals)
+                await self._broker.put_json(f"jobs/{session_id}/cooking-events.json", cooking_events.model_dump())
+            else:
+                # Transcript-first frame extraction
+                await self.write_status_and_heartbeat(
+                    session_id,
+                    recipe_id,
+                    req.object_key,
+                    JobStage.EXTRACTING_MEDIA,
+                    "Selecting transcript-anchored cooking frames...",
+                )
+                frames_dir = tmp_dir / "frames"
+                selected_frames = await asyncio.to_thread(
+                    extract_transcript_anchored_frames,
+                    media_path,
+                    transcript,
+                    frames_dir,
+                    self._settings.max_frames_per_job,
+                    self._settings.frame_sample_seconds,
+                )
 
-            # Stage 5: Deterministic speech + action alignment
-            await self.write_status_and_heartbeat(
-                session_id,
-                recipe_id,
-                req.object_key,
-                JobStage.ALIGNING_EVENTS,
-                "Matching spoken instructions with visible cooking actions...",
-            )
-            cooking_events = align_speech_and_visuals(session_id, transcript, visuals)
-            await self._broker.put_json(f"jobs/{session_id}/cooking-events.json", cooking_events.model_dump())
+                for meta, fpath in selected_frames:
+                    s3_frame_key = f"recordings/{session_id}/frames/{meta.frame_id}.jpg"
+                    meta.s3_key = s3_frame_key
+                    await self._broker.put_file(s3_frame_key, fpath, "image/jpeg")
+
+                # Stage 4: Visual cooking understanding
+                if selected_frames:
+                    await self.write_status_and_heartbeat(
+                        session_id,
+                        recipe_id,
+                        req.object_key,
+                        JobStage.ANALYSING_VISUALS,
+                        f"Analysing {len(selected_frames)} selected cooking frames...",
+                    )
+                    visuals, slot = await analyse_visual_frames(
+                        session_id, selected_frames, context, self._settings, self._key_manager, slot
+                    )
+                else:
+                    visuals = VisualObservationsResult(
+                        session_id=session_id,
+                        model_id="audio-only",
+                        observations=[],
+                    )
+                await self._broker.put_json(f"jobs/{session_id}/visual-observations.json", visuals.model_dump())
+
+                # Stage 5: Deterministic speech + action alignment
+                await self.write_status_and_heartbeat(
+                    session_id,
+                    recipe_id,
+                    req.object_key,
+                    JobStage.ALIGNING_EVENTS,
+                    "Matching spoken instructions with visible cooking actions...",
+                )
+                cooking_events = align_speech_and_visuals(session_id, transcript, visuals)
+                await self._broker.put_json(f"jobs/{session_id}/cooking-events.json", cooking_events.model_dump())
 
             # Stage 6: Single bounded Strands Agent recipe synthesis
             await self.write_status_and_heartbeat(
@@ -271,20 +326,7 @@ class JobRunner:
                 recipe_id,
                 req.object_key,
                 JobStage.READY_FOR_REVIEW,
-                "Recipe is ready for review and clarification.",
+                "Recipe is ready for review.",
             )
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("Job failed for session=%s", session_id)
-            try:
-                await self.write_status_and_heartbeat(
-                    session_id,
-                    recipe_id,
-                    req.object_key,
-                    JobStage.FAILED,
-                    "Processing failed. You can retry this job.",
-                    error=str(exc)[:300],
-                )
-            except Exception:  # noqa: BLE001
-                logger.exception("Failed to persist failure status for session=%s", session_id)
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)

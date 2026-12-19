@@ -40,24 +40,27 @@ def get_demo_fallback_recipe() -> RecipeDocument:
             ),
             RecipeIngredient(
                 name="Ghee",
-                amount="thoda sa (approx. 2-3 tbsp)",
+                amount="approx. 2.5",
+                unit="tbsp",
                 original_phrase="Thoda sa ghee daal do",
                 source=ValueSource.EXPLICITLY_SPOKEN,
-                uncertainty_note="Exact grams not measured in recording; 'thoda sa' preserved.",
+                uncertainty_note="Estimated from spoken cue and standard gajar ka halwa proportions.",
             ),
             RecipeIngredient(
                 name="Full-cream milk",
-                amount="approx. 2 cups",
+                amount="approx. 2",
+                unit="cups",
                 original_phrase="Doodh daal ke pakao",
                 source=ValueSource.VISUALLY_ESTIMATED,
-                uncertainty_note="Amount estimated from pouring clip; confirm before scaling.",
+                uncertainty_note="Estimated from pouring clip and 500 g carrot ratio.",
             ),
             RecipeIngredient(
                 name="Sugar (chini)",
-                amount="andaaze se (to taste)",
+                amount="approx. 0.5",
+                unit="cup",
                 original_phrase="Chini thodi kam rakhna",
-                source=ValueSource.UNKNOWN,
-                uncertainty_note="Quantity not stated.",
+                source=ValueSource.INFERRED,
+                uncertainty_note="Inferred from typical gajar ka halwa proportions (slightly reduced per cook's note).",
             ),
         ],
         steps=[
@@ -97,16 +100,7 @@ def get_demo_fallback_recipe() -> RecipeDocument:
             "Achhe se bhuno jab tak kachcha-pan na jaaye.",
             "Chini thodi kam rakhna, gajar khud meethi hoti hai.",
         ],
-        clarifications=[
-            ClarificationQuestion(
-                question_id="clar_ghee",
-                prompt="Dadi said 'Thoda sa ghee daal do'. Would you like to keep 'thoda sa' or add an approximate amount?",
-                original_phrase="Thoda sa ghee daal do",
-                ingredient_or_step="Ghee",
-                allow_keep_original=True,
-                suggested_options=["Keep 'thoda sa'", "2 tbsp", "3 tbsp"],
-            )
-        ],
+        clarifications=[],
         limitations_note=(
             "DEMO FALLBACK: This is a pre-saved sample recipe shown because live processing is unavailable. "
             "It is never presented as a live AI result."
