@@ -68,3 +68,35 @@ async def authenticate_user(username: str, password: str, settings: Settings) ->
     if not verify_password(password, str(user.get("password_hash", ""))):
         return None
     return user
+
+
+async def get_user_cookbook(username: str, settings: Settings) -> list[dict[str, Any]]:
+    user = await get_user(username, settings)
+    if not user:
+        return []
+    entries = user.get("cookbook")
+    return entries if isinstance(entries, list) else []
+
+
+async def upsert_user_cookbook_entry(
+    username: str,
+    entry: dict[str, Any],
+    settings: Settings,
+) -> list[dict[str, Any]]:
+    norm = normalize_username(username)
+    user = await get_user(norm, settings)
+    if not user:
+        return []
+    existing = [e for e in (user.get("cookbook") or []) if e.get("recipe_id") != entry.get("recipe_id")]
+    updated = [entry, *existing]
+    user["cookbook"] = updated
+    if _s3_configured(settings):
+        broker = LambdaBroker(settings)
+        try:
+            await broker.put_json(_user_s3_key(norm), user)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("S3 upsert_user_cookbook_entry failed (%s); updating memory fallback", exc)
+            _DEV_MEMORY_USERS[norm] = user
+    else:
+        _DEV_MEMORY_USERS[norm] = user
+    return updated

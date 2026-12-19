@@ -1,6 +1,6 @@
 import type { CookbookEntry, RecipeDocument } from "../types";
 
-const COOKBOOK_KEY = "andaaz_se_cookbook_v1";
+const COOKBOOK_PREFIX = "andaaz_se_cookbook_v1_";
 const JWT_TOKEN_KEY = "andaaz_se_jwt";
 const USERNAME_KEY = "andaaz_se_username";
 
@@ -10,7 +10,7 @@ export function getAuthToken(): string | null {
 
 export function setAuthToken(token: string, username: string): void {
   localStorage.setItem(JWT_TOKEN_KEY, token.trim());
-  localStorage.setItem(USERNAME_KEY, username.trim());
+  localStorage.setItem(USERNAME_KEY, username.trim().toLowerCase());
 }
 
 export function clearAuthToken(): void {
@@ -22,9 +22,13 @@ export function getAuthUsername(): string | null {
   return localStorage.getItem(USERNAME_KEY);
 }
 
+function cookbookStorageKey(): string {
+  return `${COOKBOOK_PREFIX}${getAuthUsername() || "guest"}`;
+}
+
 export function listCookbookEntries(): CookbookEntry[] {
   try {
-    const raw = localStorage.getItem(COOKBOOK_KEY);
+    const raw = localStorage.getItem(cookbookStorageKey());
     if (!raw) return [];
     return JSON.parse(raw) as CookbookEntry[];
   } catch {
@@ -32,7 +36,11 @@ export function listCookbookEntries(): CookbookEntry[] {
   }
 }
 
-export function upsertCookbookEntry(recipe: RecipeDocument): void {
+export function replaceCookbookEntries(entries: CookbookEntry[]): void {
+  localStorage.setItem(cookbookStorageKey(), JSON.stringify(entries));
+}
+
+export function upsertCookbookEntry(recipe: RecipeDocument): CookbookEntry {
   const existing = listCookbookEntries().filter((e) => e.recipe_id !== recipe.recipe_id);
   const firstFrameKey = recipe.steps.find((s) => s.evidence_frame_keys.length > 0)?.evidence_frame_keys[0];
   const entry: CookbookEntry = {
@@ -44,5 +52,6 @@ export function upsertCookbookEntry(recipe: RecipeDocument): void {
     thumbnail_key: firstFrameKey,
     is_demo_fallback: recipe.is_demo_fallback,
   };
-  localStorage.setItem(COOKBOOK_KEY, JSON.stringify([entry, ...existing]));
+  localStorage.setItem(cookbookStorageKey(), JSON.stringify([entry, ...existing]));
+  return entry;
 }

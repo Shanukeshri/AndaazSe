@@ -29,9 +29,21 @@ const STAGE_SNOWFLAKES = [
   { left: "8%", top: "84%", size: 16, delay: "0.3s", duration: "6.9s" },
 ];
 import type { CookbookEntry, MediaExtension, PreRecordingContext, RecordedClip, RecipeDocument } from "./types";
-import { clearAuthToken, getAuthToken, listCookbookEntries, upsertCookbookEntry } from "./lib/cookbookStore";
+import {
+  clearAuthToken,
+  getAuthToken,
+  listCookbookEntries,
+  replaceCookbookEntries,
+  upsertCookbookEntry,
+} from "./lib/cookbookStore";
 import { listPendingClips, requestPersistentStorage, savePendingClip } from "./lib/indexedDb";
-import { getDemoFallbackRecipe, getRecipe, saveFinalRecipe } from "./lib/api";
+import {
+  getDemoFallbackRecipe,
+  getRecipe,
+  getUserCookbook,
+  saveFinalRecipe,
+  saveUserCookbookEntry,
+} from "./lib/api";
 import { SignInScreen } from "./components/SignInScreen";
 import { HomeCookbook } from "./components/HomeCookbook";
 import { CameraRecorder } from "./components/CameraRecorder";
@@ -81,12 +93,41 @@ export function App() {
 
   const refreshLocalState = useCallback(async () => {
     setEntries(listCookbookEntries());
+    if (getAuthToken()) {
+      try {
+        const remote = await getUserCookbook();
+        if (remote.length > 0) {
+          const local = listCookbookEntries();
+          const merged = [...remote];
+          for (const item of local) {
+            if (!merged.some((r) => r.recipe_id === item.recipe_id)) {
+              merged.push(item);
+            }
+          }
+          replaceCookbookEntries(merged);
+          setEntries(merged);
+        }
+      } catch {
+        // offline or token expired
+      }
+    }
     try {
       setPendingClips(await listPendingClips());
     } catch {
       setPendingClips([]);
     }
   }, []);
+
+  const saveRecipeToUserCookbook = useCallback(
+    async (recipe: RecipeDocument) => {
+      const entry = upsertCookbookEntry(recipe);
+      if (getAuthToken()) {
+        await saveUserCookbookEntry(entry).catch(() => {});
+      }
+      await refreshLocalState();
+    },
+    [refreshLocalState]
+  );
 
   useEffect(() => {
     requestPersistentStorage();
@@ -120,17 +161,16 @@ export function App() {
       }
     }
     if (demoRecipe) {
-      upsertCookbookEntry(demoRecipe);
-      await refreshLocalState();
+      await saveRecipeToUserCookbook(demoRecipe);
       setView({ name: "recipe", recipe: demoRecipe });
       return;
     }
     try {
       const fallback = await getDemoFallbackRecipe();
-      upsertCookbookEntry(fallback);
-      await refreshLocalState();
+      await saveRecipeToUserCookbook(fallback);
       setView({ name: "recipe", recipe: fallback });
     } catch {
+      await refreshLocalState();
       setView({ name: "cookbook" });
     }
   };
@@ -178,8 +218,7 @@ export function App() {
     setErrorBanner(null);
     try {
       const demo = await getDemoFallbackRecipe();
-      upsertCookbookEntry(demo);
-      await refreshLocalState();
+      await saveRecipeToUserCookbook(demo);
       setView({ name: "recipe", recipe: demo });
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Could not load sample recipe");
@@ -190,8 +229,7 @@ export function App() {
     async (recipeId: string) => {
       try {
         const recipe = await getRecipe(recipeId);
-        upsertCookbookEntry(recipe);
-        await refreshLocalState();
+        await saveRecipeToUserCookbook(recipe);
         if (recipe.clarifications && recipe.clarifications.length > 0) {
           setView({ name: "clarify", recipe });
         } else {
@@ -207,8 +245,7 @@ export function App() {
   const handleClarificationComplete = async (updated: RecipeDocument) => {
     try {
       const saved = await saveFinalRecipe(updated);
-      upsertCookbookEntry(saved);
-      await refreshLocalState();
+      await saveRecipeToUserCookbook(saved);
       setView({ name: "recipe", recipe: saved });
     } catch {
       setView({ name: "recipe", recipe: updated });

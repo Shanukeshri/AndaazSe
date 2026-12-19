@@ -1,4 +1,5 @@
 import type {
+  CookbookEntry,
   JobStatus,
   MediaExtension,
   PreRecordingContext,
@@ -139,4 +140,15 @@ export function getPresignedMediaUrl(key: string): Promise<{ key: string; url: s
 
 export function getDemoFallbackRecipe(): Promise<RecipeDocument> {
   return apiFetch<RecipeDocument>("/api/demo-fallback");
+}
+
+export function getUserCookbook(): Promise<CookbookEntry[]> {
+  return apiFetch<CookbookEntry[]>("/api/cookbook");
+}
+
+export function saveUserCookbookEntry(entry: CookbookEntry): Promise<CookbookEntry[]> {
+  return apiFetch<CookbookEntry[]>("/api/cookbook", {
+    method: "POST",
+    body: JSON.stringify(entry),
+  });
 }

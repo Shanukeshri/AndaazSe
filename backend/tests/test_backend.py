@@ -129,3 +129,18 @@ def test_jwt_auth_register_login_and_protected_endpoint(monkeypatch):
     data = resp_ok.json()
     assert data["is_demo_fallback"] is True
     assert "Gajar ka Halwa" in data["dish_name"]
+
+    # Per-username cookbook isolation
+    resp_save = client.post(
+        "/api/cookbook",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"recipe_id": "rec-1", "session_id": "ses-1", "dish_name": "Ven Pongal", "created_at_iso": "2026-12-19T00:00:00Z"},
+    )
+    assert resp_save.status_code == 200
+    assert len(resp_save.json()) == 1
+
+    resp_reg2 = client.post("/api/auth/register", json={"username": "other_cook", "password": "secret-password"})
+    token2 = resp_reg2.json()["access_token"]
+    resp_list2 = client.get("/api/cookbook", headers={"Authorization": f"Bearer {token2}"})
+    assert resp_list2.status_code == 200
+    assert resp_list2.json() == []

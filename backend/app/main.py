@@ -26,7 +26,14 @@ from app.services.demo_fallback import get_demo_fallback_recipe
 from app.services.job_runner import JobRunner
 from app.services.lambda_broker import LambdaBroker
 from app.services.security import _effective_jwt_secret, create_jwt, require_auth, verify_hmac_request
-from app.services.user_store import authenticate_user, create_user, get_user, normalize_username
+from app.services.user_store import (
+    authenticate_user,
+    create_user,
+    get_user,
+    get_user_cookbook,
+    normalize_username,
+    upsert_user_cookbook_entry,
+)
 
 settings = get_settings()
 configure_logging(settings)
@@ -79,6 +86,25 @@ async def login(
 @app.get("/api/auth/me")
 async def auth_me(username: str = Depends(require_auth)) -> dict[str, str]:
     return {"username": username}
+
+
+@app.get("/api/cookbook")
+async def list_my_cookbook(
+    username: str = Depends(require_auth),
+    cfg: Settings = Depends(get_settings),
+) -> list[dict]:
+    return await get_user_cookbook(username, cfg)
+
+
+@app.post("/api/cookbook")
+async def save_my_cookbook_entry(
+    entry: dict,
+    username: str = Depends(require_auth),
+    cfg: Settings = Depends(get_settings),
+) -> list[dict]:
+    if not entry.get("recipe_id") or not entry.get("dish_name"):
+        raise HTTPException(status_code=400, detail="recipe_id and dish_name are required")
+    return await upsert_user_cookbook_entry(username, entry, cfg)
 
 
 @app.post("/api/upload-session", response_model=UploadSessionResponse, dependencies=[Depends(require_auth)])
