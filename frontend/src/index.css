@@ -909,3 +909,58 @@ textarea {
   max-width: 700px;
   width: 100%;
 }
+
+.checkpoint-progress {
+  margin: 0.75rem 0 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+.checkpoint-track {
+  height: 10px;
+  background: #e8d5b8;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid #d7b48a;
+}
+.checkpoint-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #d99438 0%, #b44b24 100%);
+  border-radius: 999px;
+  transition: width 0.45s ease;
+}
+.checkpoint-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+.checkpoint-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.22rem;
+  color: var(--ink-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  opacity: 0.65;
+}
+.checkpoint-node.done {
+  color: #065f46;
+  opacity: 1;
+}
+.checkpoint-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #d7b48a;
+  background: #fffaf0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.checkpoint-node.done .checkpoint-dot {
+  background: #059669;
+  border-color: #059669;
+  color: #fff;
+}

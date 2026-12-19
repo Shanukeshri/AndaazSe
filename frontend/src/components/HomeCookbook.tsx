@@ -34,7 +34,7 @@ export const HomeCookbook: React.FC<Props> = ({
         <BookOpen size={18} style={{ verticalAlign: "middle", marginRight: 6 }} />
         Previous Recipes
       </h2>
-      <p className="recipe-subheading">Saved on this device & private S3</p>
+      <p className="recipe-subheading">Your saved family recipes</p>
 
       {pendingClips.length > 0 && (
         <div>

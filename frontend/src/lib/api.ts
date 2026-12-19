@@ -107,10 +107,10 @@ export function uploadToS3WithProgress(
         onProgress(100);
         resolve();
       } else {
-        reject(new Error(`S3 upload failed with HTTP ${xhr.status}`));
+        reject(new Error(`Upload failed with HTTP ${xhr.status}`));
       }
     };
-    xhr.onerror = () => reject(new Error("Network error while uploading directly to S3"));
+    xhr.onerror = () => reject(new Error("Network error while uploading"));
     xhr.send(formData);
   });
 }

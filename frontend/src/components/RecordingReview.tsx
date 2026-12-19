@@ -43,7 +43,7 @@ export const RecordingReview: React.FC<Props> = ({ clip, onRetake, onUploadCompl
     } catch (err) {
       setError(
         err instanceof Error
-          ? `${err.message}. Your ${isAudio ? "audio" : "video"} is saved locally in IndexedDB so you can retry.`
+          ? `${err.message}. Your ${isAudio ? "audio" : "video"} is saved locally so you can retry.`
           : `Upload failed. Your ${isAudio ? "audio" : "video"} is saved locally.`
       );
       setUploading(false);
@@ -69,7 +69,7 @@ export const RecordingReview: React.FC<Props> = ({ clip, onRetake, onUploadCompl
           <div className="progress-bar">
             <div className="progress-fill" style={{ width: `${progress}%` }} />
           </div>
-          <span className="muted small-note">Uploading directly to private S3… {progress}%</span>
+          <span className="muted small-note">Uploading… {progress}%</span>
         </div>
       )}
 

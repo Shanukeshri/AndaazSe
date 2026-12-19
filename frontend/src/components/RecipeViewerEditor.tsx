@@ -59,7 +59,7 @@ export const RecipeViewerEditor: React.FC<Props> = ({ initialRecipe, onRecipeUpd
       if (recipe.is_demo_fallback) {
         upsertCookbookEntry(recipe);
         onRecipeUpdated?.(recipe);
-        setSavedNotice("Saved locally (Demo Fallback is read-only on S3).");
+        setSavedNotice("Saved locally (Sample recipe is read-only).");
       } else {
         const saved = await saveFinalRecipe(recipe);
         setRecipe(saved);

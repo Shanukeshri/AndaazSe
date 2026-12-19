@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { AlertCircle, Check, RefreshCw, Sparkles } from "lucide-react";
 import type { JobStage, JobStatus } from "../types";
 import { getJobStatus, retryJob } from "../lib/api";
 
@@ -11,14 +11,24 @@ interface Props {
   onBackHome: () => void;
 }
 
-const ORDERED_STAGES: Array<{ key: JobStage; label: string }> = [
-  { key: "upload_completed", label: "Upload completed" },
-  { key: "extracting_media", label: "Extracting audio & video frames" },
-  { key: "transcribing", label: "Transcribing Dadi’s speech" },
-  { key: "analysing_visuals", label: "Analysing cooking visuals" },
-  { key: "aligning_events", label: "Matching speech with actions" },
-  { key: "building_recipe", label: "Building the recipe" },
-  { key: "ready_for_review", label: "Ready for review" },
+const STAGE_PROGRESS: Record<JobStage, { pct: number; label: string }> = {
+  upload_completed: { pct: 15, label: "Starting up…" },
+  extracting_media: { pct: 30, label: "Preparing your recording…" },
+  transcribing: { pct: 48, label: "Listening to instructions…" },
+  analysing_visuals: { pct: 66, label: "Watching cooking steps…" },
+  aligning_events: { pct: 82, label: "Matching steps & timing…" },
+  building_recipe: { pct: 92, label: "Writing your recipe…" },
+  ready_for_review: { pct: 100, label: "Recipe ready!" },
+  interrupted: { pct: 50, label: "Paused — tap Retry to continue" },
+  failed: { pct: 0, label: "Something went wrong" },
+};
+
+const CHECKPOINTS = [
+  { pct: 15, title: "Uploaded" },
+  { pct: 48, title: "Listening" },
+  { pct: 66, title: "Watching" },
+  { pct: 92, title: "Writing" },
+  { pct: 100, title: "Ready" },
 ];
 
 export const ProcessingStatus: React.FC<Props> = ({
@@ -44,7 +54,7 @@ export const ProcessingStatus: React.FC<Props> = ({
           onReady(s.recipe_id || recipeId);
         }
       } catch (err) {
-        if (active) setPollError(err instanceof Error ? err.message : "Status check failed");
+        if (active) setPollError(err instanceof Error ? err.message : "Could not check progress");
       }
     };
 
@@ -67,36 +77,30 @@ export const ProcessingStatus: React.FC<Props> = ({
     }
   };
 
-  const currentIdx = status ? ORDERED_STAGES.findIndex((s) => s.key === status.stage) : 0;
+  const stageInfo = status ? STAGE_PROGRESS[status.stage] : STAGE_PROGRESS.upload_completed;
   const canRetry = status?.stage === "failed" || status?.stage === "interrupted" || status?.stale;
 
   return (
     <div className="form-stack">
       <h2 className="recipe-heading">Cooking Up Your Recipe…</h2>
-      <p className="recipe-subheading">{status?.message || "Waiting for S3 trigger & backend worker…"}</p>
+      <p className="recipe-subheading">{stageInfo.label}</p>
 
-      <ul className="stage-list">
-        {ORDERED_STAGES.map((st, idx) => {
-          const done = currentIdx > idx || status?.stage === "ready_for_review";
-          const active = currentIdx === idx && !canRetry && status?.stage !== "ready_for_review";
-          return (
-            <li key={st.key} className={`stage-item ${done ? "done" : active ? "active" : ""}`}>
-              {done ? (
-                <CheckCircle2 size={17} />
-              ) : active ? (
-                <Loader2 size={17} className="spin" />
-              ) : (
-                <span className="stage-dot" />
-              )}
-              <span>{st.label}</span>
-            </li>
-          );
-        })}
-      </ul>
-
-      {status?.updated_at_iso && (
-        <p className="muted small-note">Last heartbeat: {new Date(status.updated_at_iso).toLocaleTimeString()}</p>
-      )}
+      <div className="checkpoint-progress">
+        <div className="checkpoint-track">
+          <div className="checkpoint-fill" style={{ width: `${stageInfo.pct}%` }} />
+        </div>
+        <div className="checkpoint-row">
+          {CHECKPOINTS.map((cp) => {
+            const done = stageInfo.pct >= cp.pct;
+            return (
+              <div key={cp.title} className={`checkpoint-node ${done ? "done" : ""}`}>
+                <span className="checkpoint-dot">{done ? <Check size={10} /> : null}</span>
+                <span className="checkpoint-title">{cp.title}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
       {(status?.error || pollError) && (
         <div className="error-box">
@@ -111,7 +115,7 @@ export const ProcessingStatus: React.FC<Props> = ({
         </button>
         {canRetry && (
           <button className="btn-primary" onClick={handleRetry} disabled={retrying}>
-            <RefreshCw size={15} /> {retrying ? "Re-dispatching…" : "Retry"}
+            <RefreshCw size={15} /> {retrying ? "Retrying…" : "Retry"}
           </button>
         )}
         <button className="btn-secondary" onClick={onUseDemoFallback}>
