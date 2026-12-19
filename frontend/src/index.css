@@ -184,19 +184,27 @@ button:disabled {
 }
 
 .pill-btn {
-  background: rgba(35, 16, 10, 0.72);
+  background: linear-gradient(180deg, #b84a22 0%, #842a10 100%);
   color: #fde8c8;
-  border: 1px solid rgba(246, 206, 136, 0.5);
+  border: 1.5px solid #e7b564;
+  box-shadow:
+    inset 0 0 0 1px rgba(253, 232, 200, 0.25),
+    0 4px 12px rgba(18, 6, 4, 0.5);
   border-radius: 999px;
-  padding: 0.35rem 0.75rem;
+  padding: 0.38rem 0.85rem;
   font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  transition: transform 0.15s ease, filter 0.15s ease, background 0.15s ease;
 }
 
 .pill-btn:hover {
-  background: rgba(180, 75, 36, 0.92);
+  background: linear-gradient(180deg, #cd572a 0%, #9b3516 100%);
+  transform: translateY(-1px);
+  filter: drop-shadow(0 4px 10px rgba(231, 181, 100, 0.35));
 }
 
 /* Floating Foods locked to reference coordinates (infinity ∞ path) */
