@@ -258,6 +258,39 @@ button:disabled {
 }
 
 /* Record & Upload buttons: identical size & symmetrical around pot centerline (33.12%) */
+.pot-dropzone {
+  position: absolute;
+  left: 16%;
+  top: 39%;
+  width: 34.5%;
+  height: 47%;
+  border-radius: 42%;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  transition: background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  border: 2px dashed transparent;
+}
+.pot-dropzone.active {
+  background: rgba(253, 224, 156, 0.24);
+  border-color: #fde68a;
+  box-shadow: 0 0 28px rgba(253, 224, 156, 0.6);
+  z-index: 7;
+}
+.pot-drop-badge {
+  background: rgba(60, 31, 14, 0.9);
+  color: #fde8c8;
+  border: 1.5px solid #f6ce88;
+  border-radius: 999px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
 .pot-btn-record,
 .pot-btn-upload {
   position: absolute;

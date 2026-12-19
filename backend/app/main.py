@@ -107,9 +107,10 @@ async def save_my_cookbook_entry(
     return await upsert_user_cookbook_entry(username, entry, cfg)
 
 
-@app.post("/api/upload-session", response_model=UploadSessionResponse, dependencies=[Depends(require_auth)])
+@app.post("/api/upload-session", response_model=UploadSessionResponse)
 async def create_upload_session(
     req: UploadSessionRequest,
+    username: str = Depends(require_auth),
     cfg: Settings = Depends(get_settings),
 ) -> UploadSessionResponse:
     if not req.consent_accepted:
@@ -135,6 +136,7 @@ async def create_upload_session(
         accepted_at=datetime.now(timezone.utc).isoformat(),
     ).model_dump()
     consent_doc["context"] = req.context.model_dump()
+    consent_doc["username"] = username
     await broker.put_json(f"jobs/{session_id}/consent.json", consent_doc)
 
     await _job_runner.write_status_and_heartbeat(

@@ -89,34 +89,73 @@ export function App() {
   const [pendingClips, setPendingClips] = useState<RecordedClip[]>([]);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [draggingOnPot, setDraggingOnPot] = useState(false);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
-  const refreshLocalState = useCallback(async () => {
-    setEntries(listCookbookEntries());
+  const syncCookbook = useCallback(async (): Promise<CookbookEntry[]> => {
+    let merged = listCookbookEntries();
     if (getAuthToken()) {
       try {
         const remote = await getUserCookbook();
         if (remote.length > 0) {
-          const local = listCookbookEntries();
-          const merged = [...remote];
-          for (const item of local) {
-            if (!merged.some((r) => r.recipe_id === item.recipe_id)) {
-              merged.push(item);
+          const combined = [...remote];
+          for (const item of merged) {
+            if (!combined.some((r) => r.recipe_id === item.recipe_id)) {
+              combined.push(item);
             }
           }
-          replaceCookbookEntries(merged);
-          setEntries(merged);
+          replaceCookbookEntries(combined);
+          merged = combined;
         }
       } catch {
         // offline or token expired
       }
     }
+    setEntries(merged);
+    return merged;
+  }, []);
+
+  const refreshLocalState = useCallback(async () => {
+    await syncCookbook();
     try {
       setPendingClips(await listPendingClips());
     } catch {
       setPendingClips([]);
     }
-  }, []);
+  }, [syncCookbook]);
+
+  const loadDefaultRecipe = useCallback(async () => {
+    const requestedRecipeId = new URLSearchParams(window.location.search).get("recipe");
+    if (requestedRecipeId) {
+      try {
+        const requested = await getRecipe(requestedRecipeId);
+        upsertCookbookEntry(requested);
+        await refreshLocalState();
+        setView({ name: "recipe", recipe: requested });
+        return;
+      } catch {
+        // fall through to latest saved recipe
+      }
+    }
+
+    const latestEntries = await syncCookbook();
+    for (const entry of latestEntries) {
+      try {
+        const latest = await getRecipe(entry.recipe_id);
+        setView({ name: "recipe", recipe: latest });
+        return;
+      } catch {
+        // try next saved entry or demo fallback
+      }
+    }
+
+    try {
+      const fallback = await getDemoFallbackRecipe();
+      setView({ name: "recipe", recipe: fallback });
+    } catch {
+      setView({ name: "cookbook" });
+    }
+  }, [refreshLocalState, syncCookbook]);
 
   const saveRecipeToUserCookbook = useCallback(
     async (recipe: RecipeDocument) => {
@@ -133,46 +172,13 @@ export function App() {
     requestPersistentStorage();
     refreshLocalState();
     if (getAuthToken() && !view) {
-      const requestedRecipeId = new URLSearchParams(window.location.search).get("recipe");
-      if (requestedRecipeId) {
-        getRecipe(requestedRecipeId)
-          .then((r) => setView({ name: "recipe", recipe: r }))
-          .catch(() => setView({ name: "cookbook" }));
-      } else {
-        getDemoFallbackRecipe()
-          .then((r) => setView({ name: "recipe", recipe: r }))
-          .catch(() => setView({ name: "cookbook" }));
-      }
+      loadDefaultRecipe();
     }
-  }, [refreshLocalState]);
+  }, [refreshLocalState, loadDefaultRecipe]);
 
-  const handleSignedIn = async (demoRecipe: RecipeDocument | null) => {
+  const handleSignedIn = async (_demoRecipe: RecipeDocument | null) => {
     setSignedIn(true);
-    const requestedRecipeId = new URLSearchParams(window.location.search).get("recipe");
-    if (requestedRecipeId) {
-      try {
-        const requested = await getRecipe(requestedRecipeId);
-        upsertCookbookEntry(requested);
-        await refreshLocalState();
-        setView({ name: "recipe", recipe: requested });
-        return;
-      } catch {
-        // fall through to default
-      }
-    }
-    if (demoRecipe) {
-      await saveRecipeToUserCookbook(demoRecipe);
-      setView({ name: "recipe", recipe: demoRecipe });
-      return;
-    }
-    try {
-      const fallback = await getDemoFallbackRecipe();
-      await saveRecipeToUserCookbook(fallback);
-      setView({ name: "recipe", recipe: fallback });
-    } catch {
-      await refreshLocalState();
-      setView({ name: "cookbook" });
-    }
+    await loadDefaultRecipe();
   };
 
   const handleRecorded = async (clip: RecordedClip) => {
@@ -182,10 +188,7 @@ export function App() {
     setView({ name: "review", clip });
   };
 
-  const handleUploadFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  const handleSelectedMediaFile = async (file: File) => {
     const ext = inferExtension(file);
     const fallbackMime = AUDIO_EXTS.has(ext) ? `audio/${ext}` : `video/${ext}`;
     const clip: RecordedClip = {
@@ -202,6 +205,36 @@ export function App() {
     await savePendingClip(clip).catch(() => {});
     await refreshLocalState();
     setView({ name: "review", clip });
+  };
+
+  const handleUploadFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    await handleSelectedMediaFile(file);
+  };
+
+  const handlePotDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!draggingOnPot) setDraggingOnPot(true);
+  };
+
+  const handlePotDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+    setDraggingOnPot(false);
+  };
+
+  const handlePotDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDraggingOnPot(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      await handleSelectedMediaFile(file);
+    }
   };
 
   const handleOpenRecipe = async (recipeId: string) => {
@@ -366,9 +399,22 @@ export function App() {
           onChange={handleUploadFileSelected}
         />
 
+        {/* Drag-and-drop zone over the copper handi pot */}
+        <div
+          className={`pot-dropzone ${draggingOnPot ? "active" : ""}`}
+          onDragEnter={handlePotDragOver}
+          onDragOver={handlePotDragOver}
+          onDragLeave={handlePotDragLeave}
+          onDrop={handlePotDrop}
+        >
+          {draggingOnPot && <span className="pot-drop-badge">Drop video or audio here</span>}
+        </div>
+
         {/* Record & Upload buttons positioned directly on the copper handi pot belly */}
         <button
           className="sprite-btn pot-btn-record"
+          onDragOver={handlePotDragOver}
+          onDrop={handlePotDrop}
           onClick={() =>
             setActiveCamera({
               context: { quantity_source: "unknown" },
@@ -382,8 +428,10 @@ export function App() {
 
         <button
           className="sprite-btn pot-btn-upload"
+          onDragOver={handlePotDragOver}
+          onDrop={handlePotDrop}
           onClick={() => uploadInputRef.current?.click()}
-          title="Upload a cooking video or audio"
+          title="Upload or drop a cooking video or audio"
         >
           <img src="/assets/btn-upload.png" alt="Upload" />
         </button>

@@ -25,6 +25,7 @@ from app.services.gemini_keys import GeminiKeyManager
 from app.services.lambda_broker import LambdaBroker
 from app.services.media import extract_transcript_anchored_frames, run_ffmpeg_extract_audio
 from app.services.recipe_agent import synthesize_recipe_with_strands
+from app.services.user_store import upsert_user_cookbook_entry
 
 logger = logging.getLogger("andaaz_se.job_runner")
 
@@ -242,6 +243,27 @@ class JobRunner:
 
             # Save immutable AI recipe
             await self._broker.put_json(f"recipes/{recipe_id}/recipe.ai.json", recipe.model_dump())
+
+            # Persist recipe to the user's cookbook in S3 even if they closed the browser tab
+            owner_username = consent.get("username")
+            if isinstance(owner_username, str) and owner_username.strip():
+                first_frame_key = next(
+                    (s.evidence_frame_keys[0] for s in recipe.steps if s.evidence_frame_keys),
+                    None,
+                )
+                await upsert_user_cookbook_entry(
+                    owner_username,
+                    {
+                        "recipe_id": recipe.recipe_id,
+                        "session_id": recipe.session_id,
+                        "dish_name": recipe.dish_name,
+                        "cook_name": recipe.cook_name,
+                        "created_at_iso": recipe.created_at_iso,
+                        "thumbnail_key": first_frame_key,
+                        "is_demo_fallback": False,
+                    },
+                    self._settings,
+                )
 
             # Stage 7: Ready for review
             await self.write_status_and_heartbeat(

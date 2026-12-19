@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Eye, EyeOff, Lock, User } from "lucide-react";
 import { setAuthToken } from "../lib/cookbookStore";
-import { getDemoFallbackRecipe, loginUser, registerUser } from "../lib/api";
+import { getDemoFallbackRecipe as _unused, loginUser, registerUser } from "../lib/api";
 import type { RecipeDocument } from "../types";
 
 interface Props {
@@ -27,12 +27,7 @@ export const SignInScreen: React.FC<Props> = ({ onSignedIn }) => {
           : await loginUser(username.trim(), password);
       setAuthToken(auth.access_token, auth.username);
       localStorage.setItem("andaaz_se_cook_profile", auth.username);
-      try {
-        const demo = await getDemoFallbackRecipe();
-        onSignedIn(demo);
-      } catch {
-        onSignedIn(null);
-      }
+      onSignedIn(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed. Please try again.");
     } finally {
