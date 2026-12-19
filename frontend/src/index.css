@@ -153,25 +153,31 @@ button:disabled {
   50% { transform: translateY(-5px); }
 }
 
-/* Record & Upload buttons overlaid cleanly onto the copper handi pot belly */
-.pot-btn-record {
+/* Record & Upload buttons: identical height & symmetrical around pot centerline (33.1%) */
+.pot-btn-record,
+.pot-btn-upload {
   position: absolute;
-  left: 18.4%;
-  top: 49.5%;
-  width: 14.3%;
-  transform: perspective(700px) rotateY(10deg) rotate(3deg);
+  top: 49.8%;
+  height: 30.2%;
+  width: auto;
   z-index: 6;
   filter: drop-shadow(0 6px 14px rgba(30, 10, 4, 0.55));
 }
 
+.pot-btn-record img,
+.pot-btn-upload img {
+  height: 100%;
+  width: auto;
+}
+
+.pot-btn-record {
+  right: 67.5%;
+  transform: rotate(-1.5deg);
+}
+
 .pot-btn-upload {
-  position: absolute;
-  left: 33.5%;
-  top: 49.0%;
-  width: 14.7%;
-  transform: perspective(700px) rotateY(-10deg) rotate(-3deg);
-  z-index: 6;
-  filter: drop-shadow(0 6px 14px rgba(30, 10, 4, 0.55));
+  left: 33.7%;
+  transform: rotate(1.5deg);
 }
 
 /* Transparent container locked inside the illustrated parchment card of bg-village.webp */
