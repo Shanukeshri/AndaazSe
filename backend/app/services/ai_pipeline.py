@@ -186,7 +186,7 @@ async def transcribe_audio(
 
     audio_bytes = audio_path.read_bytes()
     vocab_hints = [
-        context.dish_name,
+        context.dish_name or "",
         context.primary_ingredient or "",
         "thoda sa",
         "jab tak",
@@ -289,7 +289,7 @@ async def analyse_visual_frames(
         batch = frames[i : i + batch_size]
         parts: list[Any] = [
             (
-                f"You are analysing cooking frames for '{context.dish_name}'.\n"
+                f"You are analysing cooking frames for '{context.dish_name or 'a home-cooked dish'}'.\n"
                 "For each supplied frame, return an observation citing its exact `frame_id`.\n"
                 "Describe ONLY what is visibly supported: visible_ingredients, visible_utensils, "
                 "observable_action (pouring, stirring, roasting, etc.), gesture_quantity_cue "

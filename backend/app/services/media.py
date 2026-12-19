@@ -64,6 +64,24 @@ def run_ffmpeg_extract_audio(video_path: Path, audio_out_path: Path) -> Path:
     return audio_out_path
 
 
+def has_video_stream(media_path: Path) -> bool:
+    """Return True if the media file contains at least one video stream."""
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=codec_type",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        str(media_path),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    return proc.returncode == 0 and "video" in proc.stdout.lower()
+
+
 def probe_duration_seconds(video_path: Path) -> float:
     """Return video duration in seconds via ffprobe."""
     cmd = [
@@ -201,7 +219,11 @@ def extract_transcript_anchored_frames(
     max_frames: int = 32,
     baseline_interval_sec: int = 15,
 ) -> list[tuple[FrameMetadata, Path]]:
-    """Extract, resize, and deduplicate transcript-anchored + baseline frames."""
+    """Extract, resize, and deduplicate transcript-anchored + baseline frames (or [] for audio-only)."""
+    if not has_video_stream(video_path):
+        logger.info("No video stream detected in %s (audio-only upload); skipping frame extraction.", video_path.name)
+        return []
+
     frames_dir.mkdir(parents=True, exist_ok=True)
     raw_dir = frames_dir / "_raw"
     raw_dir.mkdir(parents=True, exist_ok=True)

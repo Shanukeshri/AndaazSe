@@ -128,13 +128,10 @@ class GeminiKeyManager:
         slot: KeySlot,
         fn: Callable[[str], Awaitable[T]],
     ) -> tuple[T, KeySlot]:
-        """Run a Gemini call using the job-pinned slot.
-
-        - Never rotates on 429/quota errors (respects backoff and retries on the same slot).
-        - Reassigns only if a confirmed auth failure makes the pinned key unusable.
-        """
+        """Run a Gemini call using the job-pinned slot, rotating across distinct projects on 429/503 if available."""
         current_slot = slot
-        for attempt in range(self._max_retries):
+        total_attempts = max(self._max_retries, len(self._distinct_projects) + 1)
+        for attempt in range(total_attempts):
             await self._respect_rpm(current_slot.project_id)
             try:
                 result = await fn(current_slot.api_key)
@@ -145,10 +142,25 @@ class GeminiKeyManager:
                     current_slot = self.assign_job_slot()
                     continue
                 if self._is_rate_limit_error(exc):
-                    if attempt == self._max_retries - 1:
+                    if attempt == total_attempts - 1:
                         raise GeminiKeyExhaustedError(
                             f"Gemini quota/rate limit exhausted for project={current_slot.project_id}. Please retry later."
                         ) from exc
+                    if len(self._distinct_projects) > 1:
+                        next_slot = self.assign_job_slot()
+                        if next_slot.project_id != current_slot.project_id:
+                            logger.warning(
+                                "Gemini 429/503 on key_index=%d project=%s; rotating to key_index=%d project=%s (attempt %d/%d)",
+                                current_slot.index,
+                                current_slot.project_id,
+                                next_slot.index,
+                                next_slot.project_id,
+                                attempt + 1,
+                                total_attempts,
+                            )
+                            current_slot = next_slot
+                            await asyncio.sleep(1.0)
+                            continue
                     delay = self._extract_retry_delay(exc, attempt)
                     logger.warning(
                         "Gemini 429/quota on key_index=%d project=%s; backing off %.1fs (attempt %d/%d)",
@@ -156,7 +168,7 @@ class GeminiKeyManager:
                         current_slot.project_id,
                         delay,
                         attempt + 1,
-                        self._max_retries,
+                        total_attempts,
                     )
                     await asyncio.sleep(delay)
                     continue

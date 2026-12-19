@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Eye, EyeOff, Lock, User } from "lucide-react";
-import { getDemoAccessCode, setDemoAccessCode } from "../lib/cookbookStore";
-import { getDemoFallbackRecipe } from "../lib/api";
+import { setAuthToken } from "../lib/cookbookStore";
+import { getDemoFallbackRecipe, loginUser, registerUser } from "../lib/api";
 import type { RecipeDocument } from "../types";
 
 interface Props {
@@ -9,9 +9,10 @@ interface Props {
 }
 
 export const SignInScreen: React.FC<Props> = ({ onSignedIn }) => {
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
-  const [accessCode, setAccessCode] = useState(() => getDemoAccessCode());
-  const [showCode, setShowCode] = useState(false);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,20 +20,21 @@ export const SignInScreen: React.FC<Props> = ({ onSignedIn }) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
-    setDemoAccessCode(accessCode);
-    if (username.trim()) {
-      localStorage.setItem("andaaz_se_cook_profile", username.trim());
-    }
     try {
-      const demo = await getDemoFallbackRecipe();
-      onSignedIn(demo);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not verify access code.";
-      if (msg.includes("401")) {
-        setError("Invalid Demo Access Code. Please check your code and try again.");
-      } else {
+      const auth =
+        mode === "register"
+          ? await registerUser(username.trim(), password)
+          : await loginUser(username.trim(), password);
+      setAuthToken(auth.access_token, auth.username);
+      localStorage.setItem("andaaz_se_cook_profile", auth.username);
+      try {
+        const demo = await getDemoFallbackRecipe();
+        onSignedIn(demo);
+      } catch {
         onSignedIn(null);
       }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Authentication failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -45,41 +47,49 @@ export const SignInScreen: React.FC<Props> = ({ onSignedIn }) => {
 
         <form className="signin-parchment" onSubmit={handleSubmit}>
           <img src="/assets/logo-andaaz-se.png" alt="Andaaz Se" className="signin-logo" />
-          <p className="signin-subtitle">Sign in to unlock cozy winter recipes! ❄️ 🍲</p>
+          <p className="signin-subtitle">
+            {mode === "login"
+              ? "Sign in to unlock cozy winter recipes! ❄️ 🍲"
+              : "Create your family cookbook account! ❄️ 🍲"}
+          </p>
 
           <label className="signin-field">
-            <span>Cook or Family Name (optional)</span>
+            <span>Username</span>
             <div className="input-with-icon">
               <User size={16} />
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. Dadi or Shanu"
+                placeholder="e.g. dadi_kitchen"
                 autoComplete="username"
+                minLength={3}
+                maxLength={32}
+                required
               />
             </div>
           </label>
 
           <label className="signin-field">
-            <span>Demo Access Code</span>
+            <span>Password</span>
             <div className="input-with-icon">
               <Lock size={16} />
               <input
-                type={showCode ? "text" : "password"}
-                value={accessCode}
-                onChange={(e) => setAccessCode(e.target.value)}
-                placeholder="Enter access code"
-                autoComplete="current-password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password (min 6 chars)"
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                minLength={6}
                 required
               />
               <button
                 type="button"
                 className="eye-btn"
-                onClick={() => setShowCode((s) => !s)}
-                aria-label={showCode ? "Hide access code" : "Show access code"}
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
               >
-                {showCode ? <EyeOff size={16} /> : <Eye size={16} />}
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
           </label>
@@ -89,9 +99,24 @@ export const SignInScreen: React.FC<Props> = ({ onSignedIn }) => {
           <button
             type="submit"
             className="sprite-btn signin-sprite-btn"
-            disabled={loading || !accessCode.trim()}
+            disabled={loading || username.trim().length < 3 || password.length < 6}
           >
-            <img src="/assets/btn-sign-in.png" alt={loading ? "Signing in..." : "Sign In"} />
+            <img
+              src="/assets/btn-sign-in.png"
+              alt={loading ? "Signing in..." : mode === "login" ? "Sign In" : "Create Account"}
+            />
+          </button>
+
+          <button
+            type="button"
+            className="btn-link"
+            style={{ margin: "0 auto" }}
+            onClick={() => {
+              setError(null);
+              setMode((m) => (m === "login" ? "register" : "login"));
+            }}
+          >
+            {mode === "login" ? "New here? Create an account" : "Already have an account? Sign in"}
           </button>
         </form>
       </div>

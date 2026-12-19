@@ -1,14 +1,25 @@
 import type { CookbookEntry, RecipeDocument } from "../types";
 
 const COOKBOOK_KEY = "andaaz_se_cookbook_v1";
-const ACCESS_CODE_KEY = "andaaz_se_demo_code";
+const JWT_TOKEN_KEY = "andaaz_se_jwt";
+const USERNAME_KEY = "andaaz_se_username";
 
-export function getDemoAccessCode(): string {
-  return localStorage.getItem(ACCESS_CODE_KEY) || "andaaz-demo";
+export function getAuthToken(): string | null {
+  return localStorage.getItem(JWT_TOKEN_KEY);
 }
 
-export function setDemoAccessCode(code: string): void {
-  localStorage.setItem(ACCESS_CODE_KEY, code.trim());
+export function setAuthToken(token: string, username: string): void {
+  localStorage.setItem(JWT_TOKEN_KEY, token.trim());
+  localStorage.setItem(USERNAME_KEY, username.trim());
+}
+
+export function clearAuthToken(): void {
+  localStorage.removeItem(JWT_TOKEN_KEY);
+  localStorage.removeItem(USERNAME_KEY);
+}
+
+export function getAuthUsername(): string | null {
+  return localStorage.getItem(USERNAME_KEY);
 }
 
 export function listCookbookEntries(): CookbookEntry[] {

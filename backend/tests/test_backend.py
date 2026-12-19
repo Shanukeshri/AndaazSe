@@ -94,15 +94,37 @@ def test_hmac_replay_protection():
     assert verify_hmac_request(secret, ts, sig, body) is False
 
 
-def test_demo_fallback_endpoint_requires_access_code():
-    from app.config import get_settings
-
+def test_jwt_auth_register_login_and_protected_endpoint(monkeypatch):
+    monkeypatch.setattr("app.services.user_store._s3_configured", lambda _s: False)
     client = TestClient(app)
+
+    # Unauthenticated request must fail with 401
     resp_unauth = client.get("/api/demo-fallback")
     assert resp_unauth.status_code == 401
 
-    code = get_settings().demo_access_code
-    resp_ok = client.get("/api/demo-fallback", headers={"X-Demo-Access-Code": code})
+    # Register a new user
+    resp_reg = client.post("/api/auth/register", json={"username": "shanu_test", "password": "secret-password"})
+    assert resp_reg.status_code == 200
+    reg_data = resp_reg.json()
+    assert reg_data["username"] == "shanu_test"
+    assert reg_data["token_type"] == "bearer"
+    token = reg_data["access_token"]
+
+    # Wrong password must fail
+    resp_bad = client.post("/api/auth/login", json={"username": "shanu_test", "password": "wrong-password"})
+    assert resp_bad.status_code == 401
+
+    # Valid login returns JWT
+    resp_login = client.post("/api/auth/login", json={"username": "shanu_test", "password": "secret-password"})
+    assert resp_login.status_code == 200
+    login_token = resp_login.json()["access_token"]
+
+    # Protected endpoints succeed with Bearer JWT
+    resp_me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {login_token}"})
+    assert resp_me.status_code == 200
+    assert resp_me.json()["username"] == "shanu_test"
+
+    resp_ok = client.get("/api/demo-fallback", headers={"Authorization": f"Bearer {token}"})
     assert resp_ok.status_code == 200
     data = resp_ok.json()
     assert data["is_demo_fallback"] is True

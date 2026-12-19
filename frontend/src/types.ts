@@ -19,8 +19,21 @@ export type JobStage =
   | "interrupted"
   | "failed";
 
+export type MediaExtension =
+  | "mp4"
+  | "webm"
+  | "mov"
+  | "m4v"
+  | "mkv"
+  | "mp3"
+  | "wav"
+  | "m4a"
+  | "aac"
+  | "ogg"
+  | "flac";
+
 export interface PreRecordingContext {
-  dish_name: string;
+  dish_name?: string;
   cook_name?: string;
   servings?: number;
   primary_ingredient?: string;
@@ -120,9 +133,10 @@ export interface RecordedClip {
   id: string;
   blob: Blob;
   mimeType: string;
-  extension: "mp4" | "webm" | "mov" | "m4v" | "mkv";
+  extension: MediaExtension;
   durationSec: number;
   context: PreRecordingContext;
   consentAccepted: boolean;
   createdAtIso: string;
+  fileName?: string;
 }

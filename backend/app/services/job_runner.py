@@ -17,6 +17,7 @@ from app.models.schemas import (
     JobStage,
     JobStatus,
     PreRecordingContext,
+    VisualObservationsResult,
 )
 from app.services.ai_pipeline import analyse_visual_frames, transcribe_audio
 from app.services.alignment import align_speech_and_visuals
@@ -108,7 +109,7 @@ class JobRunner:
                 )
                 return
 
-            context_data = consent.get("context") or {"dish_name": "Family Recipe"}
+            context_data = consent.get("context") or {}
             context = PreRecordingContext.model_validate(context_data)
 
             # Stage 2: Download video & extract audio first
@@ -178,17 +179,31 @@ class JobRunner:
                 meta.s3_key = s3_frame_key
                 await self._broker.put_file(s3_frame_key, fpath, "image/jpeg")
 
-            # Stage 4: Visual cooking understanding with Gemini 4 Hydrogen
-            await self.write_status_and_heartbeat(
-                session_id,
-                recipe_id,
-                req.object_key,
-                JobStage.ANALYSING_VISUALS,
-                f"Analysing {len(selected_frames)} selected cooking frames...",
-            )
-            visuals, slot = await analyse_visual_frames(
-                session_id, selected_frames, context, self._settings, self._key_manager, slot
-            )
+            # Stage 4: Visual cooking understanding (skip cleanly for audio-only uploads)
+            if selected_frames:
+                await self.write_status_and_heartbeat(
+                    session_id,
+                    recipe_id,
+                    req.object_key,
+                    JobStage.ANALYSING_VISUALS,
+                    f"Analysing {len(selected_frames)} selected cooking frames...",
+                )
+                visuals, slot = await analyse_visual_frames(
+                    session_id, selected_frames, context, self._settings, self._key_manager, slot
+                )
+            else:
+                await self.write_status_and_heartbeat(
+                    session_id,
+                    recipe_id,
+                    req.object_key,
+                    JobStage.ANALYSING_VISUALS,
+                    "Audio-only upload detected; building recipe from spoken cues...",
+                )
+                visuals = VisualObservationsResult(
+                    session_id=session_id,
+                    model_id="audio-only",
+                    observations=[],
+                )
             await self._broker.put_json(f"jobs/{session_id}/visual-observations.json", visuals.model_dump())
 
             # Stage 5: Deterministic speech + action alignment

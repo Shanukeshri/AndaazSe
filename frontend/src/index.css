@@ -199,13 +199,13 @@ button:disabled {
   background: rgba(180, 75, 36, 0.92);
 }
 
-/* Floating Foods locked to reference coordinates */
+/* Floating Foods locked to reference coordinates (infinity ∞ path) */
 .stage-food {
   position: absolute;
   z-index: 4;
   pointer-events: none;
   filter: drop-shadow(0 8px 16px rgba(12, 8, 25, 0.45));
-  animation: gentleFloat 5s ease-in-out infinite;
+  animation: infinityFloat 7.5s linear infinite;
 }
 
 .f-samosa {
@@ -218,41 +218,43 @@ button:disabled {
   left: 2.2%;
   top: 43%;
   width: 13.2%;
-  animation-delay: 0.8s;
+  animation-delay: -1.2s;
 }
 .f-chai {
   left: 5.5%;
   bottom: 4.2%;
   width: 9.2%;
-  animation-delay: 1.6s;
+  animation-delay: -2.5s;
 }
 .f-roti {
   right: 2.4%;
   top: 21%;
   width: 12.6%;
-  animation-delay: 0.4s;
+  animation-delay: -0.6s;
 }
 .f-jamun {
   right: 4.5%;
   top: 48%;
   width: 8.8%;
-  animation-delay: 1.2s;
+  animation-delay: -1.9s;
 }
 .f-halwa {
   right: 3%;
   bottom: 4.2%;
   width: 11.8%;
-  animation-delay: 2s;
+  animation-delay: -3.2s;
 }
 
-@keyframes gentleFloat {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-5px);
-  }
+@keyframes infinityFloat {
+  0%     { transform: translate(0px, 0px); }
+  12.5%  { transform: translate(5.6px, 4px); }
+  25%    { transform: translate(8px, 0px); }
+  37.5%  { transform: translate(5.6px, -4px); }
+  50%    { transform: translate(0px, 0px); }
+  62.5%  { transform: translate(-5.6px, 4px); }
+  75%    { transform: translate(-8px, 0px); }
+  87.5%  { transform: translate(-5.6px, -4px); }
+  100%   { transform: translate(0px, 0px); }
 }
 
 /* Record & Upload buttons: identical size & symmetrical around pot centerline (33.12%) */

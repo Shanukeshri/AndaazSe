@@ -12,6 +12,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, configure_logging, get_settings, validate_uuid4
 from app.models.schemas import (
+    AuthRequest,
+    AuthResponse,
     ConsentRecord,
     InternalProcessRequest,
     JobStage,
@@ -23,7 +25,8 @@ from app.models.schemas import (
 from app.services.demo_fallback import get_demo_fallback_recipe
 from app.services.job_runner import JobRunner
 from app.services.lambda_broker import LambdaBroker
-from app.services.security import require_demo_access, verify_hmac_request
+from app.services.security import _effective_jwt_secret, create_jwt, require_auth, verify_hmac_request
+from app.services.user_store import authenticate_user, create_user, get_user, normalize_username
 
 settings = get_settings()
 configure_logging(settings)
@@ -34,7 +37,7 @@ app.add_middleware(
     allow_origins=settings.allowed_origins_list(),
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "OPTIONS"],
-    allow_headers=["Content-Type", "X-Demo-Access-Code"],
+    allow_headers=["Content-Type", "Authorization", "X-Demo-Access-Code"],
 )
 
 _job_runner = JobRunner(settings)
@@ -46,7 +49,39 @@ async def health() -> dict[str, str]:
     return {"status": "ok", "service": "andaaz-se-backend"}
 
 
-@app.post("/api/upload-session", response_model=UploadSessionResponse, dependencies=[Depends(require_demo_access)])
+@app.post("/api/auth/register", response_model=AuthResponse)
+async def register(
+    req: AuthRequest,
+    cfg: Settings = Depends(get_settings),
+) -> AuthResponse:
+    norm = normalize_username(req.username)
+    existing = await get_user(norm, cfg)
+    if existing:
+        raise HTTPException(status_code=409, detail="Username already exists. Please sign in.")
+    await create_user(norm, req.password, cfg)
+    token = create_jwt(norm, _effective_jwt_secret(cfg), cfg.jwt_ttl_seconds)
+    return AuthResponse(access_token=token, username=norm, expires_in=cfg.jwt_ttl_seconds)
+
+
+@app.post("/api/auth/login", response_model=AuthResponse)
+async def login(
+    req: AuthRequest,
+    cfg: Settings = Depends(get_settings),
+) -> AuthResponse:
+    user = await authenticate_user(req.username, req.password, cfg)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid username or password.")
+    norm = str(user["username"])
+    token = create_jwt(norm, _effective_jwt_secret(cfg), cfg.jwt_ttl_seconds)
+    return AuthResponse(access_token=token, username=norm, expires_in=cfg.jwt_ttl_seconds)
+
+
+@app.get("/api/auth/me")
+async def auth_me(username: str = Depends(require_auth)) -> dict[str, str]:
+    return {"username": username}
+
+
+@app.post("/api/upload-session", response_model=UploadSessionResponse, dependencies=[Depends(require_auth)])
 async def create_upload_session(
     req: UploadSessionRequest,
     cfg: Settings = Depends(get_settings),
@@ -115,7 +150,7 @@ async def internal_process(
     return {"accepted": "true", "session_id": payload.session_id}
 
 
-@app.get("/api/jobs/{session_id}/status", response_model=JobStatus, dependencies=[Depends(require_demo_access)])
+@app.get("/api/jobs/{session_id}/status", response_model=JobStatus, dependencies=[Depends(require_auth)])
 async def get_job_status(session_id: str, cfg: Settings = Depends(get_settings)) -> JobStatus:
     try:
         validate_uuid4(session_id)
@@ -145,7 +180,7 @@ async def get_job_status(session_id: str, cfg: Settings = Depends(get_settings))
     return status
 
 
-@app.post("/api/jobs/{session_id}/retry", dependencies=[Depends(require_demo_access)])
+@app.post("/api/jobs/{session_id}/retry", dependencies=[Depends(require_auth)])
 async def retry_job(session_id: str, cfg: Settings = Depends(get_settings)) -> dict[str, str]:
     try:
         validate_uuid4(session_id)
@@ -161,7 +196,7 @@ async def retry_job(session_id: str, cfg: Settings = Depends(get_settings)) -> d
     return {"status": "re-dispatched", "session_id": session_id, "detail": str(res)}
 
 
-@app.get("/api/recipes/{recipe_id}", response_model=RecipeDocument, dependencies=[Depends(require_demo_access)])
+@app.get("/api/recipes/{recipe_id}", response_model=RecipeDocument, dependencies=[Depends(require_auth)])
 async def get_recipe(recipe_id: str, cfg: Settings = Depends(get_settings)) -> RecipeDocument:
     try:
         validate_uuid4(recipe_id)
@@ -180,7 +215,7 @@ async def get_recipe(recipe_id: str, cfg: Settings = Depends(get_settings)) -> R
     raise HTTPException(status_code=404, detail="Recipe not found")
 
 
-@app.put("/api/recipes/{recipe_id}/final", response_model=RecipeDocument, dependencies=[Depends(require_demo_access)])
+@app.put("/api/recipes/{recipe_id}/final", response_model=RecipeDocument, dependencies=[Depends(require_auth)])
 async def save_final_recipe(
     recipe_id: str,
     recipe: RecipeDocument,
@@ -202,7 +237,7 @@ async def save_final_recipe(
     return recipe
 
 
-@app.get("/api/media/presign", dependencies=[Depends(require_demo_access)])
+@app.get("/api/media/presign", dependencies=[Depends(require_auth)])
 async def presign_media_get(
     key: str = Query(..., min_length=5, max_length=256),
     cfg: Settings = Depends(get_settings),
@@ -212,7 +247,7 @@ async def presign_media_get(
     return {"key": key, "url": url}
 
 
-@app.get("/api/demo-fallback", response_model=RecipeDocument, dependencies=[Depends(require_demo_access)])
+@app.get("/api/demo-fallback", response_model=RecipeDocument, dependencies=[Depends(require_auth)])
 async def demo_fallback() -> RecipeDocument:
     """Return a clearly labelled saved demo fallback recipe."""
     return get_demo_fallback_recipe()

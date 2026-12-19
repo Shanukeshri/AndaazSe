@@ -43,7 +43,7 @@ export const HomeCookbook: React.FC<Props> = ({
             {pendingClips.map((clip) => (
               <li key={clip.id} className="cookbook-item">
                 <div>
-                  <strong>{clip.context.dish_name}</strong>
+                  <strong>{clip.context.dish_name || clip.fileName || "Pending Recording"}</strong>
                   <div className="muted small-note">
                     {Math.round(clip.durationSec)}s • {(clip.blob.size / (1024 * 1024)).toFixed(1)} MB
                   </div>

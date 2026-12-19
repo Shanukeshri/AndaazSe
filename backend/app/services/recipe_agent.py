@@ -33,6 +33,7 @@ logger = logging.getLogger("andaaz_se.recipe_agent")
 
 class _AgentRecipeOutput(BaseModel):
     dish_name: str
+    cook_name: str | None = None
     estimated_servings: int | None = None
     servings_inference_note: str | None = None
     ingredients: list[RecipeIngredient] = Field(default_factory=list)
@@ -72,7 +73,14 @@ def _build_agent(api_key: str, model_id: str) -> Agent:
             "the visible/spoken base ingredient quantities and explain the basis in `servings_inference_note`.\n"
             "7. DO NOT OMIT AMBIGUOUS INGREDIENTS: Generate a `ClarificationQuestion` for EVERY ingredient "
             "whose quantity, spoon size, or count is uncertain or unmeasured.\n"
-            "8. Cite `evidence_frame_ids` and `timestamp_sec` from the provided aligned events/observations."
+            "8. Cite `evidence_frame_ids` and `timestamp_sec` from the provided aligned events/observations.\n"
+            "9. INFER DISH NAME & COOK NAME: If `context.dish_name` is missing/empty, use the dish name "
+            "explicitly spoken in the audio or visible in the video; if not stated, infer the most accurate "
+            "popular dish name (e.g., 'Ven Pongal', 'Gajar Ka Halwa', 'Masala Chai') from the ingredients "
+            "and technique. Never use generic placeholders like 'Family Recipe'. If the cook or kitchen name "
+            "is mentioned in the audio/video, set `cook_name`.\n"
+            "10. AUDIO-ONLY INPUTS: If `visual_observations` is empty (audio-only recording), synthesize the "
+            "full recipe from spoken cues without inventing visual frame observations or `evidence_frame_ids`."
         ),
         callback_handler=None,
     )
@@ -194,13 +202,23 @@ async def synthesize_recipe_with_strands(
         qty = context.primary_quantity or "unspecified quantity"
         primary_note = f"{context.primary_ingredient}: {qty} ({context.quantity_source.value})"
 
+    is_audio_only = not visuals or not visuals.observations
+    limitations_note = (
+        "Generated from audio-only recording (no video frames); visual cues and quantities are inferred from speech."
+        if is_audio_only
+        else (
+            "Quantities marked 'inferred' or 'visually_estimated' are approximate and based on spoken cues, "
+            "gestures, and visible containers."
+        )
+    )
+
     recipe = RecipeDocument(
         recipe_id=recipe_id,
         session_id=session_id,
         version="ai",
         is_demo_fallback=False,
-        dish_name=agent_out.dish_name or context.dish_name,
-        cook_name=context.cook_name,
+        dish_name=agent_out.dish_name or context.dish_name or "Home-Style Recipe",
+        cook_name=context.cook_name or agent_out.cook_name,
         servings=context.servings if context.servings is not None else agent_out.estimated_servings,
         primary_ingredient_note=primary_note or agent_out.servings_inference_note,
         recording_object_key=recording_object_key,
@@ -211,5 +229,6 @@ async def synthesize_recipe_with_strands(
         cooking_state_progression=agent_out.cooking_state_progression,
         dadi_quotes_and_tips=agent_out.dadi_quotes_and_tips,
         clarifications=agent_out.clarifications,
+        limitations_note=limitations_note,
     )
     return recipe, raw_debug_text, updated_slot

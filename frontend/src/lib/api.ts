@@ -1,16 +1,27 @@
 import type {
   JobStatus,
+  MediaExtension,
   PreRecordingContext,
   RecipeDocument,
   UploadSessionResponse,
 } from "../types";
-import { getDemoAccessCode } from "./cookbookStore";
+import { clearAuthToken, getAuthToken } from "./cookbookStore";
+
+export interface AuthResponse {
+  access_token: string;
+  token_type: "bearer";
+  username: string;
+  expires_in: number;
+}
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") || "http://localhost:8000";
 
 async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set("X-Demo-Access-Code", getDemoAccessCode());
+  const token = getAuthToken();
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
@@ -18,14 +29,37 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const resp = await fetch(`${API_BASE}${path}`, { ...init, headers });
   if (!resp.ok) {
     if (resp.status === 401) {
-      throw new Error(
-        "Invalid or missing Demo Access Code (401). Enter your backend DEMO_ACCESS_CODE in the box on the Home screen."
-      );
+      if (token && !path.startsWith("/api/auth/")) {
+        clearAuthToken();
+      }
+      const errData = await resp.json().catch(() => null);
+      throw new Error(errData?.detail || "Invalid credentials or expired session (401). Please sign in again.");
     }
     const text = await resp.text();
-    throw new Error(`API ${resp.status}: ${text}`);
+    let detail = text;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed?.detail) detail = typeof parsed.detail === "string" ? parsed.detail : JSON.stringify(parsed.detail);
+    } catch {
+      // keep raw text
+    }
+    throw new Error(detail || `API ${resp.status}`);
   }
   return (await resp.json()) as T;
+}
+
+export function loginUser(username: string, password: string): Promise<AuthResponse> {
+  return apiFetch<AuthResponse>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export function registerUser(username: string, password: string): Promise<AuthResponse> {
+  return apiFetch<AuthResponse>("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ username, password }),
+  });
 }
 
 export async function warmBackendHealth(): Promise<boolean> {
@@ -38,7 +72,7 @@ export async function warmBackendHealth(): Promise<boolean> {
 }
 
 export function createUploadSession(params: {
-  extension: "mp4" | "webm" | "mov" | "m4v" | "mkv";
+  extension: MediaExtension;
   content_type: string;
   context: PreRecordingContext;
   consent_accepted: boolean;

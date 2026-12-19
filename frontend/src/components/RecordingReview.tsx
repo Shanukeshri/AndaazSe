@@ -21,6 +21,9 @@ export const RecordingReview: React.FC<Props> = ({ clip, onRetake, onUploadCompl
   }, [previewUrl]);
 
   const sizeMb = (clip.blob.size / (1024 * 1024)).toFixed(2);
+  const isAudio =
+    clip.mimeType.startsWith("audio/") ||
+    ["mp3", "wav", "m4a", "aac", "ogg", "flac"].includes(clip.extension);
 
   const handleUpload = async () => {
     setError(null);
@@ -40,8 +43,8 @@ export const RecordingReview: React.FC<Props> = ({ clip, onRetake, onUploadCompl
     } catch (err) {
       setError(
         err instanceof Error
-          ? `${err.message}. Your video is saved locally in IndexedDB so you can retry.`
-          : "Upload failed. Your video is saved locally."
+          ? `${err.message}. Your ${isAudio ? "audio" : "video"} is saved locally in IndexedDB so you can retry.`
+          : `Upload failed. Your ${isAudio ? "audio" : "video"} is saved locally.`
       );
       setUploading(false);
     }
@@ -49,12 +52,17 @@ export const RecordingReview: React.FC<Props> = ({ clip, onRetake, onUploadCompl
 
   return (
     <div className="form-stack">
-      <h2 className="recipe-heading">Review Video</h2>
+      <h2 className="recipe-heading">{isAudio ? "Review Audio" : "Review Video"}</h2>
       <p className="recipe-subheading">
-        Dish: <strong>{clip.context.dish_name}</strong> • {sizeMb} MB • {clip.extension.toUpperCase()}
+        {clip.fileName ? `${clip.fileName} • ` : ""}
+        {sizeMb} MB • {clip.extension.toUpperCase()} • Auto-detects dish &amp; details
       </p>
 
-      <video src={previewUrl} controls playsInline className="review-video" />
+      {isAudio ? (
+        <audio src={previewUrl} controls style={{ width: "100%", margin: "0.4rem 0" }} />
+      ) : (
+        <video src={previewUrl} controls playsInline className="review-video" />
+      )}
 
       {uploading && (
         <div className="progress-wrap">
@@ -69,11 +77,11 @@ export const RecordingReview: React.FC<Props> = ({ clip, onRetake, onUploadCompl
 
       <div className="action-row">
         <button className="btn-secondary" onClick={onRetake} disabled={uploading}>
-          <RotateCcw size={15} /> Back / Retake
+          <RotateCcw size={15} /> Back
         </button>
         <button className="btn-primary" onClick={handleUpload} disabled={uploading}>
           {uploading ? <UploadCloud size={15} /> : <CheckCircle2 size={15} />}
-          {uploading ? "Uploading…" : error ? "Retry Upload" : "Use this video"}
+          {uploading ? "Uploading…" : error ? "Retry Upload" : isAudio ? "Generate from Audio" : "Generate Recipe"}
         </button>
       </div>
     </div>

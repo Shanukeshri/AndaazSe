@@ -33,20 +33,24 @@ logger = logging.getLogger("andaaz_se_lambda")
 logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 UUID4_RE = r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
-RECORDING_KEY_RE = re.compile(rf"^recordings/({UUID4_RE})/original\.(mp4|webm|mov|m4v|mkv)$")
+RECORDING_KEY_RE = re.compile(
+    rf"^recordings/({UUID4_RE})/original\.(mp4|webm|mov|m4v|mkv|mp3|wav|m4a|aac|ogg|flac)$"
+)
 APPROVED_PUT_KEY_RE = re.compile(
     rf"^(?:"
     rf"jobs/{UUID4_RE}/(?:status|heartbeat|consent|transcript|visual-observations|cooking-events|raw-debug)\.json|"
     rf"recipes/{UUID4_RE}/recipe\.(?:ai|final)\.json|"
     rf"recordings/{UUID4_RE}/audio-track\.wav|"
-    rf"recordings/{UUID4_RE}/frames/[a-zA-Z0-9_-]+\.jpg"
+    rf"recordings/{UUID4_RE}/frames/[a-zA-Z0-9_-]+\.jpg|"
+    rf"users/[a-z0-9_.-]+\.json"
     rf")$"
 )
 APPROVED_GET_KEY_RE = re.compile(
     rf"^(?:"
-    rf"recordings/{UUID4_RE}/(?:original\.(?:mp4|webm|mov|m4v|mkv)|audio-track\.wav|frames/[a-zA-Z0-9_-]+\.jpg)|"
+    rf"recordings/{UUID4_RE}/(?:original\.(?:mp4|webm|mov|m4v|mkv|mp3|wav|m4a|aac|ogg|flac)|audio-track\.wav|frames/[a-zA-Z0-9_-]+\.jpg)|"
     rf"jobs/{UUID4_RE}/(?:status|heartbeat|consent|transcript|visual-observations|cooking-events|lock|raw-debug|aws-transcribe)\.json|"
     rf"recipes/{UUID4_RE}/recipe\.(?:ai|final)\.json|"
+    rf"users/[a-z0-9_.-]+\.json|"
     rf"demo/[a-zA-Z0-9_.-]+"
     rf")$"
 )
@@ -56,8 +60,19 @@ ALLOWED_VIDEO_CONTENT_TYPES = {
     "video/quicktime",
     "video/x-m4v",
     "video/x-matroska",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/wav",
+    "audio/x-wav",
+    "audio/mp4",
+    "audio/m4a",
+    "audio/x-m4a",
+    "audio/aac",
+    "audio/ogg",
+    "audio/flac",
+    "audio/webm",
 }
-ALLOWED_EXTENSIONS = {"mp4", "webm", "mov", "m4v", "mkv"}
+ALLOWED_EXTENSIONS = {"mp4", "webm", "mov", "m4v", "mkv", "mp3", "wav", "m4a", "aac", "ogg", "flac"}
 HMAC_MAX_SKEW_SECONDS = 300
 
 

@@ -18,9 +18,9 @@ class Settings(BaseSettings):
     gemini_api_keys: str = ""
     gemini_key_project_ids: str = ""
     gemini_transcribe_model: str = "gemini-transcribe-1"
-    gemini_vision_model: str = "gemini-4-hydrogen"
-    gemini_recipe_model: str = "gemini-4-hydrogen"
-    strands_gemini_model: str = "gemini-4-hydrogen"
+    gemini_vision_model: str = "gemini-3.8-flash"
+    gemini_recipe_model: str = "gemini-3.8-flash"
+    strands_gemini_model: str = "gemini-3.8-flash"
     transcribe_provider: str = "aws_first"  # aws_first | gemini
     aws_transcribe_languages: str = "hi-IN,en-IN"
     transcript_script_policy: str = "romanised_hinglish"
@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     backend_process_url: str = ""
 
     # App security & CORS
+    jwt_secret: str = ""
+    jwt_ttl_seconds: int = 604800  # 7 days
     demo_access_code: str = "andaaz-demo"
     cors_allowed_origins: str = "http://localhost:5173"
 

@@ -36,6 +36,18 @@ class JobStage(str, Enum):
     FAILED = "failed"
 
 
+class AuthRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_.-]+$")
+    password: str = Field(min_length=6, max_length=128)
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    username: str
+    expires_in: int
+
+
 class ConsentRecord(BaseModel):
     session_id: str
     accepted: bool
@@ -45,7 +57,7 @@ class ConsentRecord(BaseModel):
 
 
 class PreRecordingContext(BaseModel):
-    dish_name: str = Field(min_length=1, max_length=120)
+    dish_name: str | None = Field(default=None, max_length=120)
     cook_name: str | None = Field(default=None, max_length=80)
     servings: int | None = Field(default=None, ge=1, le=50)
     primary_ingredient: str | None = Field(default=None, max_length=80)
@@ -55,10 +67,10 @@ class PreRecordingContext(BaseModel):
 
 
 class UploadSessionRequest(BaseModel):
-    extension: Literal["mp4", "webm", "mov", "m4v", "mkv"]
+    extension: Literal["mp4", "webm", "mov", "m4v", "mkv", "mp3", "wav", "m4a", "aac", "ogg", "flac"]
     content_type: str = Field(min_length=5, max_length=64)
-    context: PreRecordingContext
-    consent_accepted: bool
+    context: PreRecordingContext = Field(default_factory=PreRecordingContext)
+    consent_accepted: bool = True
     consent_version: str = "2026-12-v1"
 
 

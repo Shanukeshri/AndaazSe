@@ -28,13 +28,12 @@ const STAGE_SNOWFLAKES = [
   { left: "46%", top: "78%", size: 13, delay: "2.0s", duration: "6.3s" },
   { left: "8%", top: "84%", size: 16, delay: "0.3s", duration: "6.9s" },
 ];
-import type { CookbookEntry, PreRecordingContext, RecordedClip, RecipeDocument } from "./types";
-import { listCookbookEntries, upsertCookbookEntry } from "./lib/cookbookStore";
+import type { CookbookEntry, MediaExtension, PreRecordingContext, RecordedClip, RecipeDocument } from "./types";
+import { clearAuthToken, getAuthToken, listCookbookEntries, upsertCookbookEntry } from "./lib/cookbookStore";
 import { listPendingClips, requestPersistentStorage, savePendingClip } from "./lib/indexedDb";
 import { getDemoFallbackRecipe, getRecipe, saveFinalRecipe } from "./lib/api";
 import { SignInScreen } from "./components/SignInScreen";
 import { HomeCookbook } from "./components/HomeCookbook";
-import { PreRecordingSetup } from "./components/PreRecordingSetup";
 import { CameraRecorder } from "./components/CameraRecorder";
 import { RecordingReview } from "./components/RecordingReview";
 import { ProcessingStatus } from "./components/ProcessingStatus";
@@ -44,23 +43,31 @@ import { RecipeViewerEditor } from "./components/RecipeViewerEditor";
 type ParchmentView =
   | { name: "recipe"; recipe: RecipeDocument }
   | { name: "cookbook" }
-  | { name: "setup"; mode: "record" | "upload"; file?: File }
   | { name: "review"; clip: RecordedClip }
   | { name: "processing"; sessionId: string; recipeId: string }
   | { name: "clarify"; recipe: RecipeDocument };
 
-function inferExtension(file: File): "mp4" | "webm" | "mov" | "m4v" | "mkv" {
-  const ext = file.name.split(".").pop()?.toLowerCase();
-  if (ext === "mp4" || ext === "webm" || ext === "mov" || ext === "m4v" || ext === "mkv") {
+const AUDIO_EXTS = new Set<MediaExtension>(["mp3", "wav", "m4a", "aac", "ogg", "flac"]);
+const VIDEO_EXTS = new Set<MediaExtension>(["mp4", "webm", "mov", "m4v", "mkv"]);
+
+function inferExtension(file: File): MediaExtension {
+  const ext = file.name.split(".").pop()?.toLowerCase() as MediaExtension | undefined;
+  if (ext && (VIDEO_EXTS.has(ext) || AUDIO_EXTS.has(ext))) {
     return ext;
   }
+  if (file.type.includes("mpeg") || file.type.includes("mp3")) return "mp3";
+  if (file.type.includes("wav")) return "wav";
+  if (file.type.includes("m4a") || file.type.includes("mp4a")) return "m4a";
+  if (file.type.includes("aac")) return "aac";
+  if (file.type.includes("ogg")) return "ogg";
+  if (file.type.includes("flac")) return "flac";
   if (file.type.includes("webm")) return "webm";
   if (file.type.includes("quicktime")) return "mov";
-  return "mp4";
+  return file.type.startsWith("audio/") ? "mp3" : "mp4";
 }
 
 export function App() {
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState(() => Boolean(getAuthToken()));
   const [activeCamera, setActiveCamera] = useState<{
     context: PreRecordingContext;
     consentAccepted: boolean;
@@ -84,10 +91,34 @@ export function App() {
   useEffect(() => {
     requestPersistentStorage();
     refreshLocalState();
+    if (getAuthToken() && !view) {
+      const requestedRecipeId = new URLSearchParams(window.location.search).get("recipe");
+      if (requestedRecipeId) {
+        getRecipe(requestedRecipeId)
+          .then((r) => setView({ name: "recipe", recipe: r }))
+          .catch(() => setView({ name: "cookbook" }));
+      } else {
+        getDemoFallbackRecipe()
+          .then((r) => setView({ name: "recipe", recipe: r }))
+          .catch(() => setView({ name: "cookbook" }));
+      }
+    }
   }, [refreshLocalState]);
 
   const handleSignedIn = async (demoRecipe: RecipeDocument | null) => {
     setSignedIn(true);
+    const requestedRecipeId = new URLSearchParams(window.location.search).get("recipe");
+    if (requestedRecipeId) {
+      try {
+        const requested = await getRecipe(requestedRecipeId);
+        upsertCookbookEntry(requested);
+        await refreshLocalState();
+        setView({ name: "recipe", recipe: requested });
+        return;
+      } catch {
+        // fall through to default
+      }
+    }
     if (demoRecipe) {
       upsertCookbookEntry(demoRecipe);
       await refreshLocalState();
@@ -111,32 +142,26 @@ export function App() {
     setView({ name: "review", clip });
   };
 
-  const handleUploadFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    setView({ name: "setup", mode: "upload", file });
-  };
-
-  const handleSetupContinue = async (context: PreRecordingContext, consentAccepted: boolean) => {
-    if (view?.name === "setup" && view.mode === "upload" && view.file) {
-      const file = view.file;
-      const clip: RecordedClip = {
-        id: crypto.randomUUID(),
-        blob: file,
-        mimeType: file.type || "video/mp4",
-        extension: inferExtension(file),
-        durationSec: 0,
-        context,
-        consentAccepted,
-        createdAtIso: new Date().toISOString(),
-      };
-      await savePendingClip(clip).catch(() => {});
-      await refreshLocalState();
-      setView({ name: "review", clip });
-    } else {
-      setActiveCamera({ context, consentAccepted });
-    }
+    const ext = inferExtension(file);
+    const fallbackMime = AUDIO_EXTS.has(ext) ? `audio/${ext}` : `video/${ext}`;
+    const clip: RecordedClip = {
+      id: crypto.randomUUID(),
+      blob: file,
+      mimeType: file.type || fallbackMime,
+      extension: ext,
+      durationSec: 0,
+      context: { quantity_source: "unknown" },
+      consentAccepted: true,
+      createdAtIso: new Date().toISOString(),
+      fileName: file.name,
+    };
+    await savePendingClip(clip).catch(() => {});
+    await refreshLocalState();
+    setView({ name: "review", clip });
   };
 
   const handleOpenRecipe = async (recipeId: string) => {
@@ -284,14 +309,22 @@ export function App() {
         {/* Centered Top Logo */}
         <img src="/assets/logo-andaaz-se.png" alt="Andaaz Se" className="stage-logo" />
 
-        <button className="pill-btn stage-lock-btn" onClick={() => setSignedIn(false)} title="Switch Access Code">
-          <LogOut size={13} /> Lock
+        <button
+          className="pill-btn stage-lock-btn"
+          onClick={() => {
+            clearAuthToken();
+            setView(null);
+            setSignedIn(false);
+          }}
+          title="Sign Out"
+        >
+          <LogOut size={13} /> Sign Out
         </button>
 
         <input
           ref={uploadInputRef}
           type="file"
-          accept="video/mp4,video/webm,video/quicktime,video/x-m4v,video/x-matroska,video/*"
+          accept="video/*,audio/*,.mp4,.webm,.mov,.m4v,.mkv,.mp3,.wav,.m4a,.aac,.ogg,.flac"
           style={{ display: "none" }}
           onChange={handleUploadFileSelected}
         />
@@ -299,7 +332,12 @@ export function App() {
         {/* Record & Upload buttons positioned directly on the copper handi pot belly */}
         <button
           className="sprite-btn pot-btn-record"
-          onClick={() => setView({ name: "setup", mode: "record" })}
+          onClick={() =>
+            setActiveCamera({
+              context: { quantity_source: "unknown" },
+              consentAccepted: true,
+            })
+          }
           title="Record a family recipe"
         >
           <img src="/assets/btn-record.png" alt="Record" />
@@ -308,7 +346,7 @@ export function App() {
         <button
           className="sprite-btn pot-btn-upload"
           onClick={() => uploadInputRef.current?.click()}
-          title="Upload a cooking video"
+          title="Upload a cooking video or audio"
         >
           <img src="/assets/btn-upload.png" alt="Upload" />
         </button>
@@ -346,19 +384,19 @@ export function App() {
               />
             )}
 
-            {view?.name === "setup" && (
-              <PreRecordingSetup
-                mode={view.mode}
-                selectedFileName={view.file?.name}
-                onBack={() => handleOpenDemoFallback()}
-                onContinue={handleSetupContinue}
-              />
-            )}
-
             {view?.name === "review" && (
               <RecordingReview
                 clip={view.clip}
-                onRetake={() => setView({ name: "setup", mode: "record" })}
+                onRetake={() => {
+                  if (view.clip.fileName) {
+                    setView({ name: "cookbook" });
+                  } else {
+                    setActiveCamera({
+                      context: { quantity_source: "unknown" },
+                      consentAccepted: true,
+                    });
+                  }
+                }}
                 onUploadComplete={(sessionId, recipeId) =>
                   setView({ name: "processing", sessionId, recipeId })
                 }
