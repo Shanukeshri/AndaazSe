@@ -1,5 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, LogOut } from "lucide-react";
+
+const STAGE_STARS = [
+  { left: "14%", top: "14%", size: 12, delay: "0s", duration: "4.2s" },
+  { left: "21%", top: "7%", size: 15, delay: "0.9s", duration: "5.1s" },
+  { left: "28%", top: "18%", size: 11, delay: "1.6s", duration: "4.6s" },
+  { left: "36%", top: "15%", size: 14, delay: "0.4s", duration: "4.9s" },
+  { left: "43%", top: "21%", size: 10, delay: "2.1s", duration: "4.3s" },
+  { left: "58%", top: "19%", size: 12, delay: "1.2s", duration: "5.3s" },
+  { left: "65%", top: "14%", size: 15, delay: "0.6s", duration: "4.4s" },
+  { left: "73%", top: "8%", size: 13, delay: "1.8s", duration: "5.0s" },
+  { left: "80%", top: "17%", size: 11, delay: "0.2s", duration: "4.7s" },
+  { left: "88%", top: "11%", size: 14, delay: "1.4s", duration: "4.5s" },
+  { left: "11%", top: "33%", size: 10, delay: "2.4s", duration: "5.2s" },
+  { left: "91%", top: "31%", size: 11, delay: "0.7s", duration: "4.8s" },
+];
+
+const STAGE_SNOWFLAKES = [
+  { left: "18%", top: "11%", size: 16, delay: "0s", duration: "6.4s" },
+  { left: "32%", top: "22%", size: 14, delay: "1.1s", duration: "7.0s" },
+  { left: "48%", top: "17%", size: 15, delay: "2.2s", duration: "6.0s" },
+  { left: "62%", top: "22%", size: 13, delay: "0.6s", duration: "6.8s" },
+  { left: "76%", top: "13%", size: 17, delay: "1.7s", duration: "7.2s" },
+  { left: "85%", top: "25%", size: 14, delay: "2.8s", duration: "6.2s" },
+  { left: "15%", top: "68%", size: 15, delay: "1.4s", duration: "6.6s" },
+  { left: "84%", top: "70%", size: 15, delay: "0.9s", duration: "7.1s" },
+  { left: "46%", top: "78%", size: 13, delay: "2.0s", duration: "6.3s" },
+  { left: "8%", top: "84%", size: 16, delay: "0.3s", duration: "6.9s" },
+];
 import type { CookbookEntry, PreRecordingContext, RecordedClip, RecipeDocument } from "./types";
 import { listCookbookEntries, upsertCookbookEntry } from "./lib/cookbookStore";
 import { listPendingClips, requestPersistentStorage, savePendingClip } from "./lib/indexedDb";
@@ -196,6 +224,54 @@ export function App() {
     <div className="viewport-center">
       <div className="stage-16-9">
         <img src="/assets/bg-village.webp" alt="" className="stage-bg" />
+
+        {/* Gently floating & twinkling stars */}
+        <div className="stage-stars" aria-hidden="true">
+          {STAGE_STARS.map((star, idx) => (
+            <svg
+              key={idx}
+              viewBox="0 0 24 24"
+              className="stage-star"
+              style={{
+                left: star.left,
+                top: star.top,
+                width: star.size,
+                height: star.size,
+                animationDelay: star.delay,
+                animationDuration: star.duration,
+              }}
+              fill="currentColor"
+            >
+              <path d="M12 1.5L14.4 9.6L22.5 12L14.4 14.4L12 22.5L9.6 14.4L1.5 12L9.6 9.6L12 1.5Z" />
+            </svg>
+          ))}
+        </div>
+
+        {/* Gently floating snowflakes */}
+        <div className="stage-snowflakes" aria-hidden="true">
+          {STAGE_SNOWFLAKES.map((flake, idx) => (
+            <svg
+              key={idx}
+              viewBox="0 0 24 24"
+              className="stage-snowflake"
+              style={{
+                left: flake.left,
+                top: flake.top,
+                width: flake.size,
+                height: flake.size,
+                animationDelay: flake.delay,
+                animationDuration: flake.duration,
+              }}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            >
+              <path d="M12 2v20M4.93 6.5l14.14 11M19.07 6.5L4.93 17.5" />
+              <path d="M9.5 4.2L12 6.5l2.5-2.3M9.5 19.8L12 17.5l2.5 2.3M4.2 9.5L7 9.8l-1-2.6M19.8 14.5L17 14.2l1 2.6M19.8 9.5L17 9.8l1-2.6M4.2 14.5L7 14.2l-1 2.6" />
+            </svg>
+          ))}
+        </div>
 
         {/* Floating food items matching reference positions */}
         <img src="/assets/food-samosa.png" alt="" className="stage-food f-samosa" />
