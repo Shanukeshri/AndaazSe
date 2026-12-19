@@ -341,7 +341,19 @@ button:disabled {
 .parchment-scroll {
   flex: 1;
   overflow-y: auto;
-  padding-right: 0.25rem;
+  padding: 1.25rem 0.35rem 0.25rem;
+  border-top-left-radius: 44px;
+  border-top-right-radius: 44px;
+  -webkit-mask-image:
+    radial-gradient(24% 18% at 0% 0%, transparent 72%, #000 100%),
+    radial-gradient(24% 18% at 100% 0%, transparent 72%, #000 100%),
+    linear-gradient(to bottom, transparent 0px, #000 12px, #000 100%);
+  mask-image:
+    radial-gradient(24% 18% at 0% 0%, transparent 72%, #000 100%),
+    radial-gradient(24% 18% at 100% 0%, transparent 72%, #000 100%),
+    linear-gradient(to bottom, transparent 0px, #000 12px, #000 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 
 .parchment-scroll::-webkit-scrollbar {

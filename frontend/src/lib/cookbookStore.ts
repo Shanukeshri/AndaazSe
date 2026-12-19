@@ -30,7 +30,7 @@ export function listCookbookEntries(): CookbookEntry[] {
   try {
     const raw = localStorage.getItem(cookbookStorageKey());
     if (!raw) return [];
-    return JSON.parse(raw) as CookbookEntry[];
+    return (JSON.parse(raw) as CookbookEntry[]).filter((e) => !e.is_demo_fallback);
   } catch {
     return [];
   }

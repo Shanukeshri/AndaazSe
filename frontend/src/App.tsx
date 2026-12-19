@@ -38,7 +38,6 @@ import {
 } from "./lib/cookbookStore";
 import { listPendingClips, requestPersistentStorage, savePendingClip } from "./lib/indexedDb";
 import {
-  getDemoFallbackRecipe,
   getRecipe,
   getUserCookbook,
   saveFinalRecipe,
@@ -93,10 +92,10 @@ export function App() {
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   const syncCookbook = useCallback(async (): Promise<CookbookEntry[]> => {
-    let merged = listCookbookEntries();
+    let merged = listCookbookEntries().filter((e) => !e.is_demo_fallback);
     if (getAuthToken()) {
       try {
-        const remote = await getUserCookbook();
+        const remote = (await getUserCookbook()).filter((e) => !e.is_demo_fallback);
         if (remote.length > 0) {
           const combined = [...remote];
           for (const item of merged) {
@@ -145,16 +144,11 @@ export function App() {
         setView({ name: "recipe", recipe: latest });
         return;
       } catch {
-        // try next saved entry or demo fallback
+        // try next saved entry
       }
     }
 
-    try {
-      const fallback = await getDemoFallbackRecipe();
-      setView({ name: "recipe", recipe: fallback });
-    } catch {
-      setView({ name: "cookbook" });
-    }
+    setView({ name: "cookbook" });
   }, [refreshLocalState, syncCookbook]);
 
   const saveRecipeToUserCookbook = useCallback(
@@ -244,17 +238,6 @@ export function App() {
       setView({ name: "recipe", recipe });
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : "Could not load recipe");
-    }
-  };
-
-  const handleOpenDemoFallback = async () => {
-    setErrorBanner(null);
-    try {
-      const demo = await getDemoFallbackRecipe();
-      await saveRecipeToUserCookbook(demo);
-      setView({ name: "recipe", recipe: demo });
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Could not load sample recipe");
     }
   };
 
@@ -458,10 +441,9 @@ export function App() {
               <HomeCookbook
                 entries={entries}
                 pendingClips={pendingClips}
-                onBack={() => handleOpenDemoFallback()}
+                onBack={entries.length > 0 ? () => handleOpenRecipe(entries[0].recipe_id) : undefined}
                 onOpenRecipe={handleOpenRecipe}
                 onResumePendingClip={(clip) => setView({ name: "review", clip })}
-                onOpenDemoFallback={handleOpenDemoFallback}
               />
             )}
 
@@ -489,7 +471,6 @@ export function App() {
                 sessionId={view.sessionId}
                 recipeId={view.recipeId}
                 onReady={handleProcessingReady}
-                onUseDemoFallback={handleOpenDemoFallback}
                 onBackHome={() => {
                   refreshLocalState();
                   setView({ name: "cookbook" });

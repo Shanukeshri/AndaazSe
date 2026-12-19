@@ -1,14 +1,13 @@
 import React from "react";
-import { ArrowLeft, BookOpen, Clock, Sparkles, UploadCloud } from "lucide-react";
+import { ArrowLeft, BookOpen, Clock, UploadCloud } from "lucide-react";
 import type { CookbookEntry, RecordedClip } from "../types";
 
 interface Props {
   entries: CookbookEntry[];
   pendingClips: RecordedClip[];
-  onBack: () => void;
+  onBack?: () => void;
   onOpenRecipe: (recipeId: string) => void;
   onResumePendingClip: (clip: RecordedClip) => void;
-  onOpenDemoFallback: () => void;
 }
 
 export const HomeCookbook: React.FC<Props> = ({
@@ -17,18 +16,18 @@ export const HomeCookbook: React.FC<Props> = ({
   onBack,
   onOpenRecipe,
   onResumePendingClip,
-  onOpenDemoFallback,
 }) => {
+  const visibleEntries = entries.filter((entry) => !entry.is_demo_fallback);
+
   return (
     <div className="form-stack">
-      <div className="panel-header">
-        <button className="btn-ghost" onClick={onBack}>
-          <ArrowLeft size={15} /> Back to Recipe
-        </button>
-        <button className="btn-secondary" onClick={onOpenDemoFallback}>
-          <Sparkles size={14} /> Sample Recipe
-        </button>
-      </div>
+      {onBack && (
+        <div className="panel-header" style={{ justifyContent: "center" }}>
+          <button className="btn-ghost" onClick={onBack}>
+            <ArrowLeft size={15} /> Back to Recipe
+          </button>
+        </div>
+      )}
 
       <h2 className="recipe-heading">
         <BookOpen size={18} style={{ verticalAlign: "middle", marginRight: 6 }} />
@@ -57,16 +56,16 @@ export const HomeCookbook: React.FC<Props> = ({
         </div>
       )}
 
-      {entries.length === 0 ? (
+      {visibleEntries.length === 0 ? (
         <div className="step-card" style={{ textAlign: "center" }}>
           <p style={{ margin: "0 0 0.5rem" }}>No saved family recipes yet.</p>
           <p className="muted small-note" style={{ margin: 0 }}>
-            Tap <strong>Record</strong> or <strong>Upload</strong> on the handi pot to create your first recipe, or open the <strong>Sample Recipe</strong>.
+            Tap <strong>Record</strong> or <strong>Upload</strong> on the handi pot to create your first recipe.
           </p>
         </div>
       ) : (
         <ul className="cookbook-list">
-          {entries.map((entry) => (
+          {visibleEntries.map((entry) => (
             <li key={entry.recipe_id}>
               <button className="cookbook-item" onClick={() => onOpenRecipe(entry.recipe_id)}>
                 <div>
@@ -77,7 +76,6 @@ export const HomeCookbook: React.FC<Props> = ({
                     {new Date(entry.created_at_iso).toLocaleDateString()}
                   </div>
                 </div>
-                {entry.is_demo_fallback && <span className="pill pill-warn">Demo</span>}
               </button>
             </li>
           ))}

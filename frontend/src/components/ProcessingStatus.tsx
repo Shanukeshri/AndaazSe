@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AlertCircle, Check, RefreshCw, Sparkles } from "lucide-react";
+import { AlertCircle, Check, RefreshCw } from "lucide-react";
 import type { JobStage, JobStatus } from "../types";
 import { getJobStatus, retryJob } from "../lib/api";
 
@@ -7,7 +7,6 @@ interface Props {
   sessionId: string;
   recipeId: string;
   onReady: (recipeId: string) => void;
-  onUseDemoFallback: () => void;
   onBackHome: () => void;
 }
 
@@ -44,7 +43,6 @@ export const ProcessingStatus: React.FC<Props> = ({
   sessionId,
   recipeId,
   onReady,
-  onUseDemoFallback,
   onBackHome,
 }) => {
   const [status, setStatus] = useState<JobStatus | null>(null);
@@ -129,9 +127,6 @@ export const ProcessingStatus: React.FC<Props> = ({
             <RefreshCw size={15} /> {retrying ? "Retrying…" : "Retry"}
           </button>
         )}
-        <button className="btn-secondary" onClick={onUseDemoFallback}>
-          <Sparkles size={15} /> Sample Recipe
-        </button>
       </div>
     </div>
   );
